@@ -1,0 +1,172 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>JELLO: Learning to Loop Diffusion Transformers for Reward Alignment</title>
+<meta name="description" content="JELLO: Learning to Loop Diffusion Transformers for Reward Alignment. Leo Zhu, Abhinav Shrivastava, Anirud Aggarwal. Preprint.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Instrument+Sans:wdth,wght@75..100,400..700&family=Literata:ital,opsz,wght@0,7..72,300..700;1,7..72,300..600&display=swap">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.css">
+<link rel="stylesheet" href="shared/kit.css">
+<link rel="stylesheet" href="style.css">
+<link rel="stylesheet" href="css/teaser.css">
+<link rel="stylesheet" href="css/method.css">
+<link rel="stylesheet" href="css/schedules.css">
+</head>
+<body>
+<a class="skip" href="#abstract">Skip to the abstract</a>
+
+<div class="strip" data-feedback-item="Section rail (mobile strip)">
+  <button class="strip-btn" type="button" aria-expanded="false" aria-controls="rail">
+    <span class="strip-blocks" aria-hidden="true"></span>
+    <span class="strip-cur"></span>
+  </button>
+</div>
+<nav class="rail" id="rail" aria-label="Sections" data-feedback-item="Section rail (09 placement, grey blocks)">
+  <a class="rail-head" href="#top">JELLO</a>
+  <ol id="rail-list"></ol>
+</nav>
+
+<header class="masthead" id="top" data-feedback-item="Title block">
+  <h1 class="title"><span class="title-short" id="t-short"></span><span class="title-long" id="t-long"></span></h1>
+  <p class="expansion" id="t-exp"></p>
+  <p class="authors">Leo Zhu, Abhinav Shrivastava, Anirud Aggarwal</p>
+  <p class="venue">Preprint</p>
+  <ul class="links" data-feedback-item="Link buttons">
+    <li><a class="btn" href="#"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M4 1.5h5.5L13 5v9.5H4z M9.5 1.5V5H13" /></svg>Paper</a></li>
+    <li><a class="btn" href="#"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3 3.5h7.5v11H3z M5.5 1.5H13v11" /></svg>Supplement</a></li>
+    <li><a class="btn" href="#"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M5.5 4 1.5 8l4 4 M10.5 4l4 4-4 4" /></svg>Code</a></li>
+    <li><a class="btn" href="#bibtex"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M5 3.5c-2 0-2 1-2 2.25S2 8 1.5 8c.5 0 1.5.5 1.5 2.25S3 12.5 5 12.5 M11 3.5c2 0 2 1 2 2.25S14 8 14.5 8c-.5 0-1.5.5-1.5 2.25s0 2.25-2 2.25" /></svg>BibTeX</a></li>
+  </ul>
+</header>
+
+<main id="main" data-feedback-item="Page order and spacing">
+  <!-- abstract (left) + forward-pass teaser (right) -->
+  <div class="intro" id="abstract" data-feedback-item="Abstract left, forward pass right (layout)">
+    <section class="abs-col" aria-labelledby="h-abs" data-feedback-item="Abstract with glossary">
+      <h2 id="h-abs">Abstract</h2>
+      <p class="abs" id="abs"></p>
+    </section>
+    <section class="intro-teaser" id="teaser" aria-label="Forward pass" data-feedback-item="Teaser beside the abstract (placement)">
+      <figure class="teaser" id="fig:teaser">
+        <div class="tz" id="tz"></div>
+        <figcaption id="tz-cap"></figcaption>
+      </figure>
+    </section>
+  </div>
+
+  <!-- qualitative pairs, laid out as round-1 01 does its gallery -->
+  <section class="part" id="qualitative" data-feedback-item="Qualitative pairs by backbone (01 gallery format)">
+    <h2 class="column" id="h-qual"></h2>
+    <div class="q4-tabs-wrap"><div class="seg-ctl q4-tabs" role="group" aria-label="Backbone" id="q4-tabs"></div></div>
+    <div class="q4-grid" id="q4-grid"></div>
+    <p class="column q4-cap" id="q4-cap"></p>
+  </section>
+
+  <section class="part" id="method" data-feedback-item="Method section (placement)">
+    <div class="column" data-feedback-item="Method heading and text">
+      <h2 id="h-method"></h2>
+      <div id="x-method"></div>
+    </div>
+
+    <div class="stepper-wide sec-sub" id="alg:jello" data-feedback-item="Algorithm stepper and search toy (placement)">
+      <h3 class="column" id="h-search"></h3>
+      <div class="column"><p class="lede" id="x-select"></p></div>
+      <div class="stepper" id="stepper"></div>
+      <div id="evo" hidden></div>
+      <div class="xo-open">
+        <button class="btn" type="button" id="xo-btn" data-feedback-item="Crossover and mutation button"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M2 3.5h4l4 9h4 M2 12.5h4l1.6-3.6 M10 3.5h4 M12 1.5l2 2-2 2 M12 10.5l2 2-2 2" /></svg>Try crossover and mutation</button>
+      </div>
+      <div id="alg-paper" hidden></div>
+    </div>
+  </section>
+
+  <section class="part" id="results" data-feedback-item="Results section (placement)">
+    <div class="column" data-feedback-item="Results heading">
+      <h2 id="h-exp"></h2>
+    </div>
+
+    <div class="wide sec-sub" id="fig:backbones" data-feedback-item="Pareto explorer (01 format, line labels, nearest-point hover)">
+      <h3 class="column" id="h-pareto"></h3>
+      <div class="column"><p class="lede" id="x-pareto"></p></div>
+      <div id="pareto"></div>
+    </div>
+
+    <div class="wide sec-sub" id="tables" data-feedback-item="Results tables by backbone (01 format, change vs. no loop)">
+      <div id="tbl"></div>
+    </div>
+
+    <div class="wide sec-sub" id="gallery" data-feedback-item="More samples: every method side by side + detail panel">
+      <h3 class="column" id="h-gal"><mark class="adapted">More samples, every method side by side</mark></h3>
+      <div id="gal"></div>
+    </div>
+
+    <div class="wide sec-sub" id="sec:exp:video" data-feedback-item="Synced real videos">
+      <h3 class="column" id="h-video"></h3>
+      <div class="column"><p class="lede" id="x-video"></p></div>
+      <div id="vid"></div>
+      <div class="tbl3" id="tab:pixelumm_vbench" data-feedback-item="Video results table (sortable)">
+        <div id="tbl3"></div>
+      </div>
+    </div>
+
+    <div class="wide sec-sub" id="adds" data-feedback-item="What JELLO adds: dimension charts">
+      <h3 class="column" id="h-adds"><mark class="adapted">What JELLO adds</mark></h3>
+      <div id="dims"></div>
+    </div>
+  </section>
+
+  <section class="part" id="schedules" data-feedback-item="Learned-schedule explorer (placement, after results)">
+    <div class="column" data-feedback-item="Schedules heading and text">
+      <h2 id="h-sched"></h2>
+      <p class="lede" id="x-pattern"></p>
+    </div>
+    <div class="wide sub-tight">
+      <div id="sx"></div>
+    </div>
+  </section>
+
+  <footer class="bibfoot" id="bibtex" data-feedback-item="BibTeX footer">
+    <div class="foot-c">
+      <div><h2>BibTeX</h2><div class="acts"><button class="btn btn-small" type="button" id="bib-copy">Copy</button><a class="btn btn-small" id="bib-dl" download="jello.bib" href="#">Download .bib</a></div></div>
+      <div>
+        <div class="click-copy" id="bib-block" tabindex="0" role="button" aria-label="Copy BibTeX"><pre id="bib-code"></pre><span class="hint" id="bib-hint">Click to copy</span></div>
+        <p class="bib-note"><mark class="adapted">Placeholder entry: the final BibTeX arrives with the arXiv version.</mark></p>
+      </div>
+    </div>
+    <span class="sr" aria-live="polite" id="live"></span>
+  </footer>
+</main>
+
+<dialog class="dlg" id="dlg" aria-labelledby="dlg-title" data-feedback-item="Dialogs (image viewer, crossover playground, expanded charts)">
+  <div class="dlg-bar"><p class="dlg-title" id="dlg-title"></p><button type="button" class="v-btn" id="dlg-close" aria-label="Close">×</button></div>
+  <div class="dlg-body" id="dlg-body"></div>
+</dialog>
+
+<div class="tip" id="tip" role="tooltip" hidden></div>
+<div class="gcard" id="gcard" role="tooltip"></div>
+
+<script src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/d3@7.9.0/dist/d3.min.js"></script>
+<script src="shared/paper.js"></script>
+<script src="shared/data.js"></script>
+<script src="shared/supp.js"></script>
+<script src="shared/paper-kit.js"></script>
+<script src="js/common.js"></script>
+<script src="js/teaser.js"></script>
+<script src="js/method.js"></script>
+<script src="js/results.js"></script>
+<script src="js/media.js"></script>
+<script src="js/schedules.js"></script>
+<script>
+  // Review widget: only on the local preview server (website/serve.py), never on the hosted site.
+  if (["localhost", "127.0.0.1"].includes(location.hostname)) {
+    const s = document.createElement("script");
+    s.src = "shared/feedback.js"; s.dataset.page = "site"; s.dataset.title = "JELLO website";
+    document.body.appendChild(s);
+  }
+</script>
+</body>
+</html>
