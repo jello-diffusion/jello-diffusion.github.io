@@ -24,7 +24,6 @@
     MiniT2I: "MiniT2I loops least (+6% block calls): a span of middle blocks at the first step, one block evaluated four times at the second step and another three times at the fourth, and loops of one or two blocks at five later steps.",
     PixelUMM: "PixelUMM repeats one middle span over its first steps and moves most of its loops to early blocks in the last steps.",
   };
-  const TOUCH = matchMedia("(hover: none)").matches;
   const fmt = (n) => n.toLocaleString("en-US");
   const plural = (n, w) => `${n} ${w}${n === 1 ? "" : "s"}`;
   const rng = (a, b) => (a === b ? `${a}` : `${a}–${b}`);
@@ -105,23 +104,27 @@
 
   // ---------------------------------------------------------------- frame
   host.innerHTML = `
-    <div class="sx" data-feedback-item="Schedule explorer: loops and adapter effect">
+    <div class="sx">
       <div class="sx-tabs"></div>
       <div class="sx-body">
         <div class="sx-main">
-          <div class="sx-ctl"><span class="sx-ctl-l" id="sx-mode-l">${A("Colour the cells by")}</span></div>
+          <div class="sx-ctl"><span class="sx-ctl-l" id="sx-mode-l">View:</span></div>
           <div class="sx-wrap"><div class="sx-scroll"></div></div>
           <div class="sx-key" aria-hidden="true"></div>
           <p class="sx-read" aria-live="polite"></p>
           <div class="sx-sr"></div>
         </div>
-        <aside class="sx-side" aria-label="Schedule and adapter summary" data-feedback-item="Schedule explorer: summary and notes">
-          <h4 class="sx-h">Loops</h4>
-          <dl class="sx-ledger"></dl>
-          <ul class="sx-facts"></ul>
-          <h4 class="sx-h sx-h-ad">Adapters</h4>
-          <ul class="sx-facts sx-facts-ad"></ul>
-          <p class="sx-quote"></p>
+        <aside class="sx-side" aria-label="Schedule and adapter summary">
+          <section class="sx-summary-loops">
+            <h4 class="sx-h">Loops</h4>
+            <dl class="sx-ledger"></dl>
+            <ul class="sx-facts"></ul>
+            <p class="sx-quote"></p>
+          </section>
+          <section class="sx-summary-adapter" hidden>
+            <h4 class="sx-h sx-h-ad">Adapters</h4>
+            <ul class="sx-facts sx-facts-ad"></ul>
+          </section>
         </aside>
       </div>
     </div>`;
@@ -130,7 +133,7 @@
   let m = model(FIRST), mode = "loops", R = null, kcur = null, on = [], pinned = null;
 
   JC.tabs($(".sx-tabs"), ORDER.map((b) => ({ value: b, label: b })), FIRST, (v) => { m = model(v); kcur = null; build(); }, "Backbone");
-  const modeCtl = JC.seg($(".sx-ctl"), [{ value: "loops", label: "Loops" }, { value: "adapter", label: "Adapter effect" }], mode, (v) => { mode = v; tip.hide(); draw(); key(); read.innerHTML = idle(); }, "Colour the cells by");
+  const modeCtl = JC.seg($(".sx-ctl"), [{ value: "loops", label: "Loops" }, { value: "adapter", label: "Adapter effect" }], mode, (v) => { mode = v; tip.hide(); build(); }, "View");
   modeCtl.el.setAttribute("aria-labelledby", "sx-mode-l");
 
   function key() {
@@ -145,10 +148,6 @@
         <span class="sx-key-i"><i class="sx-ol"></i>outlined: the block loops at that step</span>`;
     }
   }
-  const idle = () => A(TOUCH
-    ? "Tap a cell or a bar for details."
-    : "Hover a cell or a bar for details; focus the map and use the arrow keys to move cell by cell.");
-
   // ---------------------------------------------------------------- side panel
   function factList(ul, facts) {
     ul.innerHTML = facts.map((f, i) => `<li>${f.h ? `<button type="button" class="sx-fact" data-i="${i}">${A(f.txt)}</button>` : `<span class="sx-fact">${A(f.txt)}</span>`}</li>`).join("");
@@ -161,6 +160,8 @@
   }
   function side() {
     const { T, B, base, extra, calls, pct, stepX, blockX, blockSteps, M, maxR, ad } = m;
+    $(".sx-summary-loops").hidden = mode !== "loops";
+    $(".sx-summary-adapter").hidden = mode !== "adapter";
     $(".sx-ledger").innerHTML = `
       <div><dt>Denoising steps</dt><dd class="num">${T}</dd></div>
       <div><dt>Blocks</dt><dd class="num">${B}</dd></div>
@@ -184,7 +185,6 @@
       { h: { cells: maxCells }, txt: maxTxt },
     ]);
     const adUl = $(".sx-facts-ad");
-    $(".sx-h-ad").hidden = adUl.hidden = !ad;
     if (ad) {
       const looped = [];
       M.forEach((col, t) => col.forEach((r, b) => r > 1 && looped.push([t, b])));
@@ -196,13 +196,13 @@
         { h: { rows: [wTop] }, txt: `Weight changes are small and even: median ${pc(ad.medW)} per block (${pc(ad.minW)} to ${pc(ad.maxW)}).` },
         { h: { rows: blockSteps.map((s, b) => (s.length ? b : -1)).filter((b) => b >= 0) }, txt: `${rTxt} (rank correlation ${r.toFixed(2).replace("-", "−")}).` },
       ].filter(Boolean));
-    }
+    } else adUl.replaceChildren();
     $(".sx-quote").textContent = QUOTE[m.name];
     $(".sx-sr").innerHTML = `<p>${A(`${m.name}: looped blocks per denoising step.`)}</p><ul>${m.spans.map((sp, t) => sp.length ? `<li>${A(`Step ${t + 1}: ${spanText(sp)}.`)}</li>` : "").join("")}</ul>`;
   }
 
   // ---------------------------------------------------------------- chart
-  function build() { side(); key(); draw(); read.innerHTML = idle(); }
+  function build() { side(); key(); draw(); read.textContent = ""; }
   function draw() {
     const { T, B, M, ad } = m;
     const W = Math.max(280, wrap.clientWidth);
@@ -379,7 +379,7 @@
   function clear() {
     if (!R) return;
     if (document.activeElement === R.svg && kcur) { show(kcur); return; }
-    highlight(null); tip.hide(); read.innerHTML = idle();
+    highlight(null); tip.hide(); read.textContent = "";
   }
 
   build();

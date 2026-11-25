@@ -3,6 +3,8 @@
 window.JC = (() => {
   const { P, D, asset, math, adapted, refByKey, floatLabel } = JelloKit;
   const SUPP = window.JELLO_SUPP;
+  const copy = window.JELLO_COPY;
+  const formatCopy = (template, values) => template.replace(/\{(\w+)\}/g, (token, name) => values[name] ?? token);
   const RM = matchMedia("(prefers-reduced-motion: reduce)").matches;
   const $ = (s, r = document) => r.querySelector(s);
   const $$ = (s, r = document) => [...r.querySelectorAll(s)];
@@ -147,7 +149,7 @@ window.JC = (() => {
         <span class="v-sep"></span>
         <button type="button" class="v-btn" data-a="out" aria-label="Zoom out">−</button><span class="vw-zoom num">100%</span><button type="button" class="v-btn" data-a="in" aria-label="Zoom in">+</button>
         <button type="button" class="v-btn v-text" data-a="fit">Fit</button><button type="button" class="v-btn v-text" data-a="px">1:1</button>
-        <span class="vw-hint">${adapted("Scroll or double-click to zoom, drag to pan; all panels move together.")}</span>
+        <span class="vw-hint">Scroll or double-click to zoom, drag to pan; all panels move together.</span>
       </div>
       <div class="vw-panes"></div><div class="vw-info"></div>`;
     const panes = $(".vw-panes", body);
@@ -359,12 +361,11 @@ window.JC = (() => {
     { id: "qualitative", label: "Samples" },
     { id: "method", label: "Method" },
     { id: "alg:jello", label: "Algorithm", sub: true },
-    { id: "results", label: "Results" },
-    { id: "fig:backbones", label: "Trade-offs", sub: true },
+    { id: "results", label: copy.results.heading },
     { id: "tables", label: "Tables", sub: true },
     { id: "gallery", label: "More samples", sub: true },
     { id: "sec:exp:video", label: "Videos", sub: true },
-    { id: "adds", label: "What JELLO adds", sub: true },
+    { id: "adds", label: "Learned loops", sub: true },
     { id: "schedules", label: "Schedules" },
     { id: "bibtex", label: "BibTeX" },
   ];
@@ -427,12 +428,20 @@ window.JC = (() => {
 
   // ---------------------------------------------------------------- page text
   function fillText() {
-    $("#t-short").textContent = P.titleShort;
-    $("#t-long").textContent = P.titleLong;
-    $("#t-exp").textContent = P.expansion;
+    const { title, subtitle, expansion, authors, venue } = copy.home;
+    document.title = `${title}: ${subtitle}`;
+    $("#t-short").textContent = title;
+    $("#t-long").textContent = subtitle;
+    $("#t-exp").textContent = expansion;
+    $(".authors").textContent = authors;
+    $(".venue").textContent = venue;
+    $(".rail-head").textContent = title;
+    $("#h-gal").innerHTML = adapted(copy.results.galleryHeading);
+    $("#h-adds").innerHTML = adapted(copy.results.dimensionsHeading);
+    $(".bib-note").innerHTML = adapted(copy.bibtex.placeholder);
   }
 
-  return { P, D, SUPP, asset, math, adapted, floatLabel, RM, $, $$, S, H, esc, sleep, full, K, mulberry32, findSec, blocksOf, excerpt, sent, secNum,
+  return { P, D, SUPP, copy, formatCopy, asset, math, adapted, floatLabel, RM, $, $$, S, H, esc, sleep, full, K, mulberry32, findSec, blocksOf, excerpt, sent, secNum,
     tip, bindCards, citeCards, openDialog, onClose, openViewer, expandInto, EXPAND, seg, tabs, schedule, ranges, fmtR, blockStack, runPass,
     parseTable, plainMethod, rail, fillText, secHead, xsrc, plain, bbRank, bbSort };
 })();

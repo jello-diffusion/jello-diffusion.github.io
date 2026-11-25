@@ -4,7 +4,7 @@
 // hidden; #xo-btn opens the crossover and mutation playground in the shared dialog. Toy rules: see METHOD.md.
 (() => {
   "use strict";
-  const { P, $, $$, S, H, adapted, RM, mulberry32, math, citeCards, tip, openDialog } = JC;
+  const { P, copy, formatCopy, $, $$, S, H, adapted, RM, mulberry32, math, citeCards, tip, openDialog, onClose } = JC;
 
   // ==================================================================================================== toy engine
   // ENGINE START (pure; METHOD.md maps every rule to supplement Sec. B)
@@ -103,7 +103,7 @@
       }
       return d;
     }
-    // made-up reward: steps help, loops help with diminishing returns (more in middle-to-late blocks and early steps,
+    // Simulated reward: steps help, loops help with diminishing returns (more in middle-to-late blocks and early steps,
     // and more once the adapter has trained), adapter training helps; fresh seeds add a little noise each generation
     const W = [0.15, 0.25, 0.55, 0.85, 1, 1, 0.9, 0.8];
     function reward(c, gen) {
@@ -233,17 +233,8 @@
   const algOld = $("#alg-paper");
   if (algOld) { algOld.innerHTML = ""; const d = algOld.closest("details"); (d || algOld).hidden = true; }
 
-  const STEPS = [
-    { lines: [1, 2], h: "Start with a mix of schedules", t: "One schedule has no loops. The others are seeded with simple patterns: a long span of middle-to-late blocks looped once, or one or two single blocks near the end of the stack, mostly over the first denoising steps. Each schedule gets its own adapter, which starts at zero." },
-    { lines: [], h: "Score the starting population", t: "Before the first generation, the search scores every starting schedule on reward and block calls, so the first tournaments have ranks to compare. The printed algorithm does not include this step." },
-    { lines: [3, 4], h: "Draw fresh noise seeds", t: "Each generation draws new noise seeds. Parents and children are all scored on these same seeds, so their scores are comparable within the generation." },
-    { lines: [5, 6], h: "Pick two parents by tournament", t: "Draw three members at random. The one on the better Pareto front wins; on a tie, the one with more room around it on its front (larger crowding distance) wins. A second, independent tournament picks parent b." },
-    { lines: [7, 8, 9], h: "Cross and mutate their schedules", t: "With probability 0.7, both schedules are put on one step grid, read step by step, cut at one point and swapped: child 1 is a’s start plus b’s end, child 2 the reverse. Otherwise the children are copies of a and b. Each child then gets one small edit with probability 0.3." },
-    { lines: [9], h: "Keep new children, with parent a’s adapter", t: "A child whose schedule is already in the population, or among the children accepted so far, is discarded. Each new child starts from a copy of parent a’s adapter, so earlier training carries over. Pairs are bred until there are as many children as population members." },
-    { lines: [10, 11], h: "Train each child’s adapter briefly", t: "Each child’s adapter takes a few gradient steps (four AdamW updates in the paper’s runs) on a differentiable reward, ImageReward, using images generated with that child’s own schedule. Parents are not trained again." },
-    { lines: [12, 13], h: "Score everyone, keep the best trade-offs", t: "Parents and children are scored on the new seeds for image quality (HPSv3) and cost (block calls). One candidate beats another if it scores higher and costs at most ε = B/2 more block calls, or scores the same for less. Whole Pareto fronts are kept in order; if the last front does not fit, its most widely spaced members are kept." },
-    { lines: [14], h: "Return the Pareto front", t: "After the last generation, the result is the Pareto front of the population: schedule–adapter pairs from cheap to expensive. At inference, pick the pair whose cost fits your budget." },
-  ];
+  const GA = copy.geneticAlgorithm;
+  const STEP_LINES = [[1, 2], [], [3, 4], [5, 6], [7, 8, 9], [9], [10, 11], [12, 13], [14]];
 
   const SNAPS = engine.buildTrace();
   const ids = (n) => n.map((i) => `#${i}`).join(", ");
@@ -255,50 +246,46 @@
     root.classList.add("st");
     const nGen = TOY.G;
     root.innerHTML = `
-      <div class="st-left">
-        <div class="st-alg alg-body">${ALG_HTML}</div>
+      <div class="st-ctl">
+        <button class="btn primary" type="button" data-a="play" aria-pressed="false">Play</button>
+        <button class="btn btn-small" type="button" data-a="back">Back</button>
+        <button class="btn btn-small" type="button" data-a="next">Next</button>
+        <div class="st-scrub">
+          <input type="range" class="st-range" min="0" max="${SNAPS.length - 1}" value="0" aria-label="Position in the example run">
+          <div class="st-ticks" aria-hidden="true"></div>
+        </div>
+        <span class="st-count num" aria-hidden="true"></span>
+      </div>
+      <div class="st-top">
+        <div class="st-now" aria-live="polite"><p class="st-now-h"></p><p class="st-now-t"></p></div>
+        <p class="st-gen num"></p>
       </div>
       <div class="st-right">
-        <div class="st-top">
-          <div class="st-now" aria-live="polite"><p class="st-now-h"></p><p class="st-now-t"></p></div>
-          <p class="st-gen num" aria-live="off"></p>
-        </div>
         <div class="st-viz">
-            <div class="st-row" data-r="pop"><span class="st-rk">${adapted("Population")}</span><div class="st-cards"></div></div>
-            <div class="st-bench" aria-live="polite"></div>
-            <div class="st-row" data-r="off"><span class="st-rk">${adapted("Children")}</span><div class="st-cards"></div></div>
+            <div class="st-row" data-r="pop"><span class="st-rk">${adapted(GA.populationLabel)}</span><div class="st-cards"></div></div>
+            <div class="st-row" data-r="off"><span class="st-rk">${adapted(GA.childrenLabel)}</span><div class="st-cards"></div></div>
             <ul class="st-key st-key-cards" aria-label="Key">
-              <li><i class="k-g1"></i>${adapted("runs twice")}</li><li><i class="k-g2"></i>${adapted("three times or more")}</li><li><i class="k-ad"></i>${adapted("adapter training so far")}</li><li class="k-txt">${adapted("rows: sampling steps, columns: blocks 1–8")}</li>
+              <li><i class="k-g1"></i>${adapted("runs twice")}</li><li><i class="k-g2"></i>${adapted("three times or more")}</li><li><i class="k-ad"></i>${adapted("learned adapters")}</li>
             </ul>
           <div class="st-plane-area">
             <div class="st-plane"></div>
             <ul class="st-key st-key-plane">
               <li><i class="k-pop"></i>${adapted("population")}</li><li><i class="k-off"></i>${adapted("child")}</li><li><i class="k-front"></i>${adapted("Pareto front")}</li><li><i class="k-a"></i>${adapted("parent a")}</li><li><i class="k-b"></i>${adapted("parent b")}</li>
             </ul>
-            <p class="st-illus">${adapted(`Illustrative toy run: ${TOY.P} candidates, ${nGen} generations, schedules of ${TOY.B} blocks and ${TOY.Tmin}–${TOY.Tmax} sampling steps. Block calls are counted exactly; the reward is made up.`)}</p>
           </div>
+          <div class="st-bench" hidden></div>
         </div>
       </div>
-      <div class="st-ctl">
-          <button class="btn btn-small" type="button" data-a="back">Back</button>
-          <button class="btn btn-small primary" type="button" data-a="next">Next</button>
-          <button class="btn btn-small" type="button" data-a="play" aria-pressed="false">Play</button>
-          <div class="st-scrub">
-            <input type="range" class="st-range" min="0" max="${SNAPS.length - 1}" value="0" aria-label="Position in the toy run">
-            <div class="st-ticks" aria-hidden="true"></div>
-          </div>
-          <span class="st-count num" aria-hidden="true"></span>
-        </div>`;
+      <div class="st-left">
+        <div class="st-alg alg-body">${ALG_HTML}</div>
+      </div>`;
 
     const popBox = $("[data-r=pop] .st-cards", root), offBox = $("[data-r=off] .st-cards", root), bench = $(".st-bench", root);
     const range = $(".st-range", root), genEl = $(".st-gen", root), countEl = $(".st-count", root);
     const nowH = $(".st-now-h", root), nowT = $(".st-now-t", root), nowBox = $(".st-now", root), offRow = $("[data-r=off]", root);
-    // the algorithm lines: explicit numbers, plus one unnumbered pink row for the generation-0 scoring it does not print
     const algBox = $(".st-alg", root), algLines = $$(".alg-lines > li", algBox);
     algLines.forEach((li, k) => { li.value = k + 1; li.dataset.line = k + 1; li.tabIndex = 0; li.setAttribute("role", "button"); });
-    const extra = H("li", { class: "st-alg-extra", "data-line": "0", tabindex: "0", role: "button", style: "--depth:0" }, adapted("score the starting population (not printed in the algorithm)"));
-    algLines[1].after(extra);
-    const LINE_OF = (s) => { const u = s.ui; if (s.step === 1) return [0]; if (u.mut) return [8, 9]; if (s.step === 4) return [7]; if (u.phase === "score") return [12]; if (u.phase === "rank" || u.phase === "next") return [13]; return STEPS[s.step].lines; };
+    const LINE_OF = (s) => { const u = s.ui; if (u.mut) return [8, 9]; if (s.step === 4) return [7]; if (u.phase === "score") return [12]; if (u.phase === "rank" || u.phase === "next") return [13]; return STEP_LINES[s.step]; };
     // generation ticks under the scrubber
     const ticks = $(".st-ticks", root);
     for (let g = 1; g <= nGen; g++) {
@@ -343,7 +330,7 @@
       const Hh = Math.round(side ? Math.min(470, Math.max(340, W * 0.98)) : narrow ? 300 : Math.min(400, Math.max(300, W * 0.46)));
       const m = { l: 40, r: 14, t: 16, b: 74 };
       planeBox.innerHTML = ""; dots.clear();
-      const svg = S("svg", { viewBox: `0 0 ${W} ${Hh}`, width: W, height: Hh, role: "img", "aria-label": "Toy quality and compute plane: block calls across, made-up reward up" }, planeBox);
+      const svg = S("svg", { viewBox: `0 0 ${W} ${Hh}`, width: W, height: Hh, role: "img", "aria-label": "Example reward versus block calls" }, planeBox);
       const cpad = 3, rpad = (dom.r1 - dom.r0) * 0.08;
       const x = (c) => m.l + 8 + ((c - (dom.c0 - cpad)) / (dom.c1 + cpad - (dom.c0 - cpad))) * (W - m.l - m.r - 16);
       const y = (r) => Hh - m.b - ((r - (dom.r0 - rpad)) / (dom.r1 + rpad - (dom.r0 - rpad))) * (Hh - m.t - m.b);
@@ -357,10 +344,9 @@
       S("line", { x1: m.l, x2: m.l, y1: m.t, y2: Hh - m.b, class: "st-al" }, ax);
       S("text", { class: "st-alabel", x: W - m.r, y: Hh - m.b + 32, "text-anchor": "end" }, ax).textContent = "block calls";
       S("text", { class: "st-alabel", transform: `translate(${m.l - 12},${(Hh - m.b + m.t) / 2}) rotate(-90)`, "text-anchor": "middle" }, ax).textContent = "reward";
-      H("span", { class: "st-ytoy", style: `left:${m.l + 6}px;top:${m.t}px` }, adapted("made-up reward, higher is better"), planeBox);
       const laneY = Hh - 16;
       S("line", { x1: m.l, x2: W - m.r, y1: laneY, y2: laneY, class: "st-lane" }, ax);
-      H("span", { class: "st-lane-l", style: `left:${m.l}px;top:${laneY - 24}px` }, adapted("not scored yet: cost is known, reward is not"), planeBox);
+      S("text", { x: m.l, y: laneY - 14, class: "st-tick" }, ax).textContent = "Evaluation queue";
       const fr2 = S("path", { class: "st-front2" }, svg), fr = S("path", { class: "st-front" }, svg);
       const frl = S("g", { class: "st-frl" }, svg);
       const dg = S("g", {}, svg);
@@ -377,7 +363,7 @@
       dots.set(id, g);
       return g;
     }
-    const dotTip = (c) => `<b>#${c.id}</b><br>${c.C} block calls (${c.S.length} steps)<br>${c.R == null ? "not scored yet" : `made-up reward ${c.R.toFixed(2)}`}<br>adapter trained in ${c.n} round${c.n === 1 ? "" : "s"}${c.from ? `<br>adapter copied from #${c.from}` : ""}`;
+    const dotTip = (c) => `<b>#${c.id}</b><br>${c.C} block calls (${c.S.length} steps)${c.R == null ? "" : `<br>reward ${c.R.toFixed(2)}`}<br>adapter trained in ${c.n} round${c.n === 1 ? "" : "s"}${c.from ? `<br>adapter copied from #${c.from}` : ""}`;
     const stair = (list) => { const p = list.slice().sort((a, b) => a.C - b.C); return p.map((c, k) => (k ? `H${PL.x(c.C)} V${PL.y(c.R)}` : `M${PL.x(c.C)},${PL.y(c.R)}`)).join(" "); };
     function hl(id, on) {
       const c = cards.get(id), d = dots.get(id);
@@ -391,50 +377,60 @@
     const big = (Sx, o = {}) => gridSVG(Sx, { cell: benchCell, rowsMax: Sx.length, ...o });
     function benchHTML(s) {
       const u = s.ui, st = s.st;
-      if (s.step === 0) return { note: `Six starting schedules. ${idl(1)} has no loops; the others follow the seeding rules: ${s.pop.slice(1).map((k) => `${idl(k)} ${st[k].what}`).join("; ")}. Every adapter starts at zero, and nothing is scored yet.` };
-      if (s.step === 1) return { note: `Generation 0 is scored. The dots rise from the “not scored yet” line to their reward; the line through ${ids(s.front)} is the Pareto front.` };
-      if (s.step === 2) return { note: `Generation ${s.gen} of ${TOY.G} begins: fresh noise seeds, and an empty list of children.` };
+      if (s.step === 0) return { note: formatCopy(GA.notes.start, { baseline: idl(1) }) };
+      if (s.step === 1) return { note: formatCopy(GA.notes.startingScores, { front: ids(s.front) }) };
+      if (s.step === 2) return { note: GA.notes.newGeneration };
       if (u.tour) {
         const row = (t, who) => `<div class="st-tour ${who}"><span class="st-tl">${adapted(`Tournament for parent ${who}`)}</span>${t.cont.map((k) => chip(k, frontWord(t.rank[k]) + (t.crowd[k] === Infinity ? ", end point" : ""), k === t.win ? "win-" + who : "")).join("")}</div>`;
-        const why = (t, who) => { const r = t.cont.map((k) => t.rank[k]), best = Math.min(...r), tied = r.filter((v) => v === best).length; return `${idl(t.win)} wins for parent ${who} (${tied > 1 ? `tied on ${frontWord(best)}; it has more room around it on that front` : `on ${frontWord(best)}, the best of the three`})`; };
-        return { html: row(u.tour[0], "a") + row(u.tour[1], "b"), note: `Pair ${u.pair}: three members are drawn for each tournament. ${why(u.tour[0], "a")}; ${why(u.tour[1], "b")}.${u.a === u.b ? " The same member can win both tournaments." : ""}` };
+        const winner = (t, who) => {
+          const rank = t.rank[t.win];
+          const tied = t.cont.filter((id) => t.rank[id] === rank).length > 1;
+          return `Parent ${who} is ${idl(t.win)}${tied ? " (wins the tie on spacing)" : ` (best rank: ${frontWord(rank)})`}`;
+        };
+        return { html: row(u.tour[0], "a") + row(u.tour[1], "b"), note: formatCopy(GA.notes.tournament, {
+          parentA: winner(u.tour[0], "a"), parentB: winner(u.tour[1], "b"),
+        }) };
       }
       if (u.kids && !u.mut && s.step === 4) {
-        if (!u.xo) return { html: `<div class="st-xo">${fig(st[u.a].S, `parent a ${idl(u.a)}`, "a")}${fig(st[u.b].S, `parent b ${idl(u.b)}`, "b")}<span class="st-arr">${arrow}</span>${fig(u.kids[0], adapted("copy of a"), "a")}${fig(u.kids[1], adapted("copy of b"), "b")}</div>`, note: `No crossover this time (probability 0.3): the two children start as copies of ${idl(u.a)} and ${idl(u.b)}.` };
+        if (!u.xo) return { html: `<div class="st-xo">${fig(st[u.a].S, `parent a ${idl(u.a)}`, "a")}${fig(st[u.b].S, `parent b ${idl(u.b)}`, "b")}<span class="st-arr">${arrow}</span>${fig(u.kids[0], adapted("copy of a"), "a")}${fig(u.kids[1], adapted("copy of b"), "b")}</div>`, note: formatCopy(GA.notes.noCrossover, { parentA: idl(u.a), parentB: idl(u.b) }) };
         const x = u.xo, B = TOY.B, oa = (t, b) => (t * B + b < x.cut ? "a" : "b"), ob = (t, b) => (t * B + b < x.cut ? "b" : "a");
-        const rs = x.gridFrom === "a" ? (x.Tb !== x.T ? ` ${idl(u.b)} is resampled from ${x.Tb} to ${x.T} steps first.` : "") : x.Ta !== x.T ? ` ${idl(u.a)} is resampled from ${x.Ta} to ${x.T} steps first.` : "";
-        const where = x.cut === 0 ? "before the first cell" : x.cut === x.T * B ? "after the last cell" : x.cut % B === 0 ? `after step ${x.cut / B}` : `in step ${Math.floor(x.cut / B) + 1}, after block ${x.cut % B}`;
-        return { html: `<div class="st-xo">${fig(x.A, `parent a ${idl(u.a)}`, "a", { cut: x.cut, orig: () => "a" })}${fig(x.Bx, `parent b ${idl(u.b)}`, "b", { cut: x.cut, orig: () => "b" })}<span class="st-arr">${arrow}</span>${fig(x.kids[0], adapted("child 1"), "", { cut: x.cut, orig: oa })}${fig(x.kids[1], adapted("child 2"), "", { cut: x.cut, orig: ob })}</div>`, note: `Crossover (probability 0.7) on the ${x.T}-step grid of parent ${x.gridFrom}.${rs} Both schedules are read step by step and cut ${where} (dashed line): child 1 takes a’s start and b’s end, child 2 the reverse.` };
+        const otherParent = x.gridFrom === "a" ? "b" : "a";
+        const otherSteps = otherParent === "a" ? x.Ta : x.Tb;
+        const resampling = otherSteps === x.T ? "" : ` Resample parent ${otherParent} from ${otherSteps} to ${x.T} steps.`;
+        return { html: `<div class="st-xo">${fig(x.A, `parent a ${idl(u.a)}`, "a", { cut: x.cut, orig: () => "a" })}${fig(x.Bx, `parent b ${idl(u.b)}`, "b", { cut: x.cut, orig: () => "b" })}<span class="st-arr">${arrow}</span>${fig(x.kids[0], adapted("child 1"), "", { cut: x.cut, orig: oa })}${fig(x.kids[1], adapted("child 2"), "", { cut: x.cut, orig: ob })}</div>`, note: formatCopy(GA.notes.crossover, {
+          resampling,
+        }) };
       }
       if (u.mut) {
         const parts = [], notes = [];
         u.mut.forEach((m, k) => {
           if (!m) return;
-          const opn = m.edit ? m.edit.desc : "no local edit applied";
           parts.push(`<div class="st-mut">${fig(m.before, adapted(`child ${k + 1} before`), "")}<span class="st-arr">${arrow}</span>${fig(m.after, adapted(`child ${k + 1} after`), "", { changed: m.Tch ? null : m.edit && m.edit.cells })}</div>`);
-          notes.push(`child ${k + 1}: ${opn}${m.Tch ? `; then the step count changes ${m.Tch.from} → ${m.Tch.to} and the schedule is resampled onto the new grid` : ""}`);
+          if (m.edit) notes.push(`Child ${k + 1}: ${m.edit.desc}.`);
+          if (m.Tch) notes.push(`Resample child ${k + 1} from ${m.Tch.from} to ${m.Tch.to} steps.`);
         });
-        const none = u.mut.map((m, k) => (m ? null : `child ${k + 1}`)).filter(Boolean);
-        return { html: `<div class="st-muts">${parts.join("")}</div>`, note: `Mutation (probability 0.3 per child), one local edit: ${notes.join("; ")}.${none.length ? ` ${none[0][0].toUpperCase() + none[0].slice(1)} is not mutated.` : ""}` };
+        return { html: `<div class="st-muts">${parts.join("")}</div>`, note: notes.join(" ") };
       }
       if (u.acc) {
         const html = u.acc.map((r, k) => `<div class="st-acc ${r.status}">${fig(r.S, adapted(`child ${k + 1}`), "")}<span class="st-acc-t">${r.status === "added" ? adapted(`kept as ${idl(r.id)}, adapter copied from ${idl(u.a)}`) : r.status === "full" ? adapted("not needed: the list is full") : adapted(`discarded: same schedule as ${idl(r.of)}`)}</span></div>`).join("");
         const nAdd = u.acc.filter((r) => r.status === "added").length, rej = u.acc.filter((r) => r.status === "dupPop" || r.status === "dupOff");
-        return { html: `<div class="st-accs">${html}</div>`, note: `${nAdd ? `${nAdd === 2 ? "Both children are" : "One child is"} new and ${nAdd === 2 ? "join" : "joins"} the children, starting from parent a’s adapter (${idl(u.a)}).` : "No new child from this pair."}${rej.length ? ` ${rej.length === 2 ? "Both duplicate" : "One duplicates"} an existing schedule and ${rej.length === 2 ? "are" : "is"} discarded.` : ""} ${s.off.length} of ${TOY.P} children so far.` };
+        return { html: `<div class="st-accs">${html}</div>`, note: formatCopy(GA.notes.children, {
+          newChildren: nAdd === 2 ? "Keep both children. Both inherit parent a’s adapter." : nAdd ? "Keep one child with parent a’s adapter." : "This pair adds no new children.",
+          duplicates: rej.length === 2 ? " Both schedules are duplicates." : rej.length ? " Discard the duplicate schedule." : "",
+        }) };
       }
-      if (u.adapt) return { note: `Adaptation: each child’s adapter takes a few gradient steps on ImageReward under its own schedule (the violet bars grow). Parents keep their adapters as they are. Nothing is scored yet, so the children stay on the “not scored yet” line.` };
-      if (u.phase === "score") {
-        const moved = s.pop.filter((k) => u.prevR[k] != null);
-        return { note: `Everyone is scored on generation ${s.gen}’s seeds. The children rise to their reward; the parents (${ids(moved)}) are re-scored without further training, so they shift a little. The line is the Pareto front of all ${s.pop.length + s.off.length}.` };
-      }
+      if (u.adapt) return { note: GA.notes.adaptation };
+      if (u.phase === "score") return { note: GA.notes.scores };
       if (u.phase === "rank") {
         const outs = u.rows.filter((r) => r.fate === "out").flatMap((r) => r.ids);
         const html = `<ol class="st-fronts">${u.rows.filter((r) => r.fate !== "out").map((r, k) => `<li class="${r.fate}"><span class="st-fl">${adapted(`Front ${k + 1}`)}</span>${r.ids.map((i) => chip(i, r.fate === "split" ? (r.crowd[i] === Infinity ? "end point" : `crowding ${r.crowd[i].toFixed(2)}`) : "", r.fate === "split" ? (r.kept.includes(i) ? "kept" : "cut") : r.fate === "in" ? "kept" : "cut")).join("")}<span class="st-fate">${r.fate === "in" ? adapted(`kept whole (${r.upto} of ${TOY.P})`) : r.fate === "split" ? adapted(`${r.slots} slot${r.slots > 1 ? "s" : ""} left: keep the most widely spaced`) : ""}</span></li>`).join("")}${outs.length ? `<li class="out"><span class="st-fl">${adapted("Later fronts")}</span>${outs.map((k) => chip(k, "", "cut")).join("")}<span class="st-fate">${adapted("no room left")}</span></li>` : ""}</ol>`;
         const split = u.rows.find((r) => r.fate === "split");
-        return { html, note: `Selection: ${u.rows.length} Pareto fronts under ε-dominance (ε = ${TOY.eps} block calls). Whole fronts are kept in order until ${TOY.P} slots are filled${split ? `; front ${u.rows.indexOf(split) + 1} does not fit, so its members are ranked by crowding distance in reward and cost and ${ids(split.kept)} ${split.kept.length > 1 ? "are" : "is"} kept` : ""}. Faded: ${ids(u.drop)}.` };
+        return { html, note: formatCopy(GA.notes.selection, {
+          tieBreak: split ? " When a front doesn’t fit, keep its most widely spaced candidates." : "",
+        }) };
       }
-      if (u.phase === "next") return { note: `The ${TOY.P} survivors form the population of generation ${s.gen + 1 <= TOY.G ? s.gen + 1 : "after the last"}; the rest are dropped. Survivors keep their adapters, so training accumulates along each line of descent.` };
-      if (u.final) return { note: `Done. The Pareto front of the final population (${ids(s.front)}) is the result: from the cheapest to the best-scoring schedule–adapter pair. At inference, pick the one whose block calls fit your budget.` };
+      if (u.phase === "next") return { note: GA.notes.survivors };
+      if (u.final) return { note: formatCopy(GA.notes.result, { front: ids(s.front) }) };
       return { note: "" };
     }
     const arrow = `<svg viewBox="0 0 30 12" aria-hidden="true"><path d="M1 6h25 M21 2l5 4-5 4"/></svg>`;
@@ -448,11 +444,11 @@
       range.value = i;
       range.style.setProperty("--p", `${(i / (SNAPS.length - 1)) * 100}%`);
       countEl.textContent = `${i + 1} / ${SNAPS.length}`;
-      genEl.innerHTML = s.step <= 1 ? adapted("Generation 0: starting population") : s.step === 8 ? adapted(`Finished after ${TOY.G} generations`) : adapted(`Generation ${s.gen} of ${TOY.G}`) + (s.step >= 3 && s.step <= 5 ? ` <span class="st-gen-q">${adapted(`${s.off.length} of ${TOY.P} children`)}</span>` : "");
+      genEl.innerHTML = s.step <= 1 ? adapted(GA.startingPopulation) : s.step === 8 ? adapted(`Finished after ${TOY.G} generations`) : adapted(`Generation ${s.gen} of ${TOY.G}`);
       root.dataset.step = s.step;
       const lines = LINE_OF(s);
-      [extra, ...algLines].forEach((li) => { const on = lines.includes(+li.dataset.line); li.classList.toggle("st-cur", on); li.setAttribute("aria-current", on ? "step" : "false"); });
-      nowH.innerHTML = adapted(STEPS[s.step].h); nowT.innerHTML = adapted(STEPS[s.step].t);
+      algLines.forEach((li) => { const on = lines.includes(+li.dataset.line); li.classList.toggle("st-cur", on); li.setAttribute("aria-current", on ? "step" : "false"); });
+      nowH.innerHTML = adapted(GA.stepTitles[s.step]);
 
       // roles of each candidate in this snapshot
       const role = (id) => {
@@ -474,8 +470,10 @@
       };
       place(s.pop, popBox);
       place(s.off, offBox);
-      offRow.classList.toggle("st-gone", s.step <= 1 || s.step === 8);
-      for (let k = s.off.length; k < TOY.P; k++) H("div", { class: "st-card st-slot", "aria-hidden": "true" }, SLOT, offBox);
+      offRow.hidden = !s.off.length || s.step === 8;
+      if (!offRow.hidden) {
+        for (let k = s.off.length; k < TOY.P; k++) H("div", { class: "st-card st-slot", "aria-hidden": "true" }, SLOT, offBox);
+      }
       [...s.pop, ...s.off].forEach((id) => paintCard(cardFor(id), s.st[id], [s.off.includes(id) ? "kid" : "par", ...role(id)]));
       // dots
       const live = new Set([...s.pop, ...s.off]);
@@ -500,9 +498,11 @@
         S("text", { class: "st-frlt", x: PL.x(c.C), y: k ? PL.y(c.R) + 30 : PL.y(c.R) - 20, "text-anchor": "middle" }, PL.frl).textContent = `front ${k + 1}`;
       });
       // bench
-      benchCell = Math.max(7, Math.min(12, Math.floor((bench.clientWidth - 28 - 96) / (4 * TOY.B))));
+      benchCell = Math.max(7, Math.min(12, Math.floor((bench.parentElement.clientWidth - 28 - 96) / (4 * TOY.B))));
       const b = benchHTML(s);
-      bench.innerHTML = `${b.html ? `<div class="st-bench-viz">${b.html}</div>` : ""}<p class="st-note">${adapted(b.note)}</p>`;
+      nowT.innerHTML = b.note ? adapted(b.note) : "";
+      bench.innerHTML = b.html || "";
+      bench.hidden = !b.html;
     }
     function go(n, animate = true) { i = Math.max(0, Math.min(SNAPS.length - 1, n)); render(animate); }
     const playBtn = $("[data-a=play]", root);
@@ -535,8 +535,9 @@
     });
     // fixed size: render every snapshot once, then lock the boxes whose content varies at their tallest
     function lockHeights() {
-      const boxes = [nowBox, bench, $(".st-gen", root)], keep = i;
+      const boxes = [nowBox, genEl], keep = i;
       boxes.forEach((b) => (b.style.minHeight = ""));
+      if (matchMedia("(max-width: 860px)").matches) { render(false); return; }
       const mx = boxes.map(() => 0);
       for (let k = 0; k < SNAPS.length; k++) { i = k; render(false); boxes.forEach((b, j) => (mx[j] = Math.max(mx[j], b.getBoundingClientRect().height))); }
       boxes.forEach((b, j) => (b.style.minHeight = Math.ceil(mx[j]) + "px"));
@@ -572,20 +573,19 @@
   if (xoBtn) xoBtn.addEventListener("click", () => {
     const body = openDialog("Crossover and mutation", "wide");
     body.innerHTML = `<div class="xo">
-      <p class="xo-illus">${adapted("Toy schedules with 12 blocks: parent a has 6 sampling steps, parent b has 5. Rows are steps (first at top), columns are blocks; numbers mark blocks that run three times or more. Choose the common step grid, drag the cut, then mutate child 1.")}</p>
+      <p class="xo-illus">Parent a has 6 sampling steps, parent b has 5. Choose the common step grid, pick where to cut the flattened schedule, then mutate child 1.</p>
       <div class="xo-ctl">
-        <div class="xo-grid-pick"><span class="xo-l">${adapted("Common step grid")}</span><span class="xo-seg"></span></div>
-        <div class="xo-cut"><label for="xo-cut" class="xo-l">${adapted("Cut")}</label><input type="range" id="xo-cut" min="1" max="71" value="27"><span class="xo-cutv num"></span></div>
+        <div class="xo-grid-pick"><span class="xo-l">Common step grid</span><span class="xo-seg"></span></div>
+        <div class="xo-cut"><label for="xo-cut" class="xo-l">Cut</label><input type="range" id="xo-cut" min="1" max="71" value="27"><span class="xo-cutv num"></span></div>
       </div>
       <div class="xo-genomes"></div>
-      <div class="xo-ops" role="group" aria-label="Mutate child 1"><span class="xo-l">${adapted("Mutate child 1")}</span>
+      <div class="xo-ops" role="group" aria-label="Mutate child 1"><span class="xo-l">Mutate child 1</span>
         ${OPS.map((o) => `<button class="btn btn-small" type="button" data-op="${o.op}" aria-describedby="xo-d-${o.op}">${o.label}</button><span class="sr" id="xo-d-${o.op}">${o.tip}</span>`).join("")}
         <div class="xo-pop" role="tooltip" hidden></div>
       </div>
       <p class="xo-read" aria-live="polite"></p>
-      <p class="xo-illus">${adapted("Rules of the search: crossover with probability 0.7, then each child is mutated with probability 0.3 by one local edit, after which T may change. Repair clips ranges to the stack and trims counts to at most 12 extra block calls per step. Both children inherit the first parent’s adapter.")}</p>
     </div>`;
-    xoPlay(body);
+    xoPlay($(".xo", body));
   });
 
   function xoPlay(root) {
@@ -623,25 +623,25 @@
     function card(L, O, title, { cut = null, ch = null, note = "" } = {}) {
       const cell = cellPx();
       const svg = gridSVG(L, { cell, orig: O ? (t, b) => O[t][b] : null, changed: ch, cut, nums: true, label: `${title.replace(/<[^>]+>/g, "")}: ${cost(L)} block calls` });
-      return `<figure class="xo-g"><figcaption>${title}</figcaption><div class="xo-gsvg">${svg}</div><span class="xo-cost num">${cost(L)} ${adapted("block calls")}${note ? ` <span class="xo-gnote">${adapted(note)}</span>` : ""}</span></figure>`;
+      return `<figure class="xo-g"><figcaption>${title}</figcaption><div class="xo-gsvg">${svg}</div><span class="xo-cost num">${cost(L)} block calls${note ? ` <span class="xo-gnote">${note}</span>` : ""}</span></figure>`;
     }
     function draw() {
       const cut = +cutI.value, T = A.L.length;
-      $(".xo-cutv", root).innerHTML = adapted(cut % B === 0 ? `after step ${cut / B}` : `step ${Math.floor(cut / B) + 1}, after block ${cut % B}`);
+      $(".xo-cutv", root).textContent = cut % B === 0 ? `after step ${cut / B}` : `step ${Math.floor(cut / B) + 1}, after block ${cut % B}`;
       const resA = PA.length !== T ? `resampled from ${PA.length} to ${T} steps` : "", resB = PB.length !== T ? `resampled from ${PB.length} to ${T} steps` : "";
       const same = child1.L.length === T && !changed.size;
       host.innerHTML =
-        card(A.L, A.O, `<i class="xo-dot a"></i>${adapted("parent a")}`, { cut, note: resA }) +
-        card(Bx.L, Bx.O, `<i class="xo-dot b"></i>${adapted("parent b")}`, { cut, note: resB }) +
+        card(A.L, A.O, `<i class="xo-dot a"></i>parent a`, { cut, note: resA }) +
+        card(Bx.L, Bx.O, `<i class="xo-dot b"></i>parent b`, { cut, note: resB }) +
         `<div class="xo-arrow" aria-hidden="true"><svg viewBox="0 0 40 16"><path d="M2 8h32 M28 3l6 5-6 5"/></svg></div>` +
-        card(child1.L, child1.O, adapted("child 1: a’s start, b’s end"), { cut: same ? cut : null, ch: changed }) +
-        card(kids[1].L, kids[1].O, adapted("child 2: b’s start, a’s end"), { cut });
+        card(child1.L, child1.O, "child 1: a’s start, b’s end", { cut: same ? cut : null, ch: changed }) +
+        card(kids[1].L, kids[1].O, "child 2: b’s start, a’s end", { cut });
       $$(".xo-g rect", host).forEach(() => {});
     }
     // hover/focus explanation per operator
     const pop = $(".xo-pop", root), opsBox = $(".xo-ops", root);
     const showPop = (b) => {
-      const o = OPS.find((x) => x.op === b.dataset.op); pop.innerHTML = adapted(o.tip); pop.hidden = false;
+      const o = OPS.find((x) => x.op === b.dataset.op); pop.textContent = o.tip; pop.hidden = false;
       const br = b.getBoundingClientRect(), cr = opsBox.getBoundingClientRect(), w = pop.offsetWidth;
       pop.style.left = Math.max(0, Math.min(cr.width - w, br.left - cr.left + br.width / 2 - w / 2)) + "px";
       pop.style.top = br.bottom - cr.top + 8 + "px";
@@ -711,12 +711,13 @@
     $$(".xo-ops button", root).forEach((b) => b.addEventListener("click", () => {
       if (b.dataset.op === "reset") { cross(); draw(); read.textContent = ""; return; }
       const msg = ops[b.dataset.op]();
-      read.innerHTML = adapted(msg ? `${msg}. Child 1 now costs ${cost(child1.L)} block calls.` : "No valid edit of this kind on child 1 right now; try another operator.");
+      read.textContent = msg ? `${msg}. Child 1 now costs ${cost(child1.L)} block calls.` : "No valid edit of this kind on child 1 right now; try another operator.";
       draw();
     }));
     cutI.addEventListener("input", () => { cross(); draw(); read.textContent = ""; });
     let lw = root.clientWidth; const onR = () => { if (!root.isConnected) return removeEventListener("resize", onR); if (Math.abs(root.clientWidth - lw) > 30) { lw = root.clientWidth; draw(); } };
     addEventListener("resize", onR);
+    onClose(() => removeEventListener("resize", onR));
     setup(); cross(); draw();
   }
 })();

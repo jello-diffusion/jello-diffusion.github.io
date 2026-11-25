@@ -1,8 +1,7 @@
 // Results: Pareto explorer (01 format, line labels, nearest-point hover), web-native tables by backbone (video table
 // under the videos), and "what JELLO adds" dimension charts at the end of the results.
 (() => {
-  const { P, D, $, $$, S, H, adapted, findSec, sent, math, citeCards, tip, seg, tabs, parseTable, plainMethod, expandInto, EXPAND, esc, secHead, plain, bbSort } = JC;
-  $("#h-exp").textContent = secHead("sec:exp");
+  const { P, D, copy, $, $$, S, H, findSec, sent, math, citeCards, tip, seg, tabs, parseTable, plainMethod, expandInto, EXPAND, esc, secHead, plain, bbSort } = JC;
 
   const TB = { t1: parseTable("tab:scale-rae-main"), t2: parseTable("tab:pixel-main"), t3: parseTable("tab:pixelumm_vbench") };
   const bbShort = (g) => g.replace(/\s*\(?512\s*px\)?/, "").replace("Scale-RAE DiT-", "Scale-RAE ").replace(" SigLIP2-B", "").replace(" B/16", "");
@@ -24,7 +23,7 @@
     host.innerHTML = `<div class="dims-pick"><span class="dims-c"></span><span class="dims-mn"><span class="dims-m"></span><span class="dims-n"></span></span></div>
       <div class="column"><h4 class="dims-h"></h4><p class="lede dims-q"></p></div>
       <div class="chart-box"><div class="ctl-row"><button type="button" class="chart-x" aria-label="Expand chart">${EXPAND}</button></div>
-      <div class="dc"></div><p class="chart-note">${adapted("Open circle: without JELLO. Green dot: with JELLO. The right column gives the compute of each pair.")}</p></div>`;
+      <div class="dc"></div></div>`;
     const ctlC = $(".dims-c", host), ctlM = $(".dims-m", host), ctlN = $(".dims-n", host), canvas = $(".dc", host);
     seg(ctlC, CMP.map((c) => ({ value: c.key, label: c.label })), st.c, (v) => { st.c = v; st.m = 0; frame(); }, "Comparison");
     function rows() {
@@ -95,7 +94,7 @@
         y += rh;
       }
     }
-    $(".chart-x", host).addEventListener("click", () => expandInto("What JELLO adds", $(".chart-box", host)));
+    $(".chart-x", host).addEventListener("click", () => expandInto(esc(copy.results.dimensionsHeading), $(".chart-box", host)));
     new ResizeObserver(() => draw()).observe(canvas);
     frame();
   })();
@@ -104,8 +103,8 @@
   // backbone switch left, metric switch top right, frontier lines labelled at their ends, nearest-point hover.
   (function pareto() {
     const fig5 = P.floats["fig:backbones"];
-    $("#h-pareto").textContent = "Quality-compute trade-off on different backbones";
-    const xp = $("#x-pareto"); xp.innerHTML = plain(sent("sec:exp:rae", 0, "JELLO improves DPG-Bench and PickScore")); math(xp);
+    $("#h-pareto").textContent = copy.results.heading;
+    const xp = $("#x-pareto"); xp.innerHTML = copy.results.tradeOffIntroduction; math(xp);
     const BACKBONES = bbSort(Object.keys(D.paretoByBackbone));
     const METRICS = [{ k: "dpg", name: "DPG-Bench" }, { k: "hpsv3", name: "HPSv3" }, { k: "g2am", name: "GenEval 2 AM" }];
     const GROUPS = [
@@ -126,7 +125,8 @@
       <div class="pb-controls"><span class="pb-bb"></span><span class="pb-metric"></span></div>
       <div class="pb-chart"><svg class="pareto" tabindex="0" role="img"></svg><button type="button" class="chart-x" aria-label="Expand chart">${EXPAND}</button></div>
       <div class="legend" aria-label="Method families"></div>
-      <p class="chart-note">${/Each line is one method family’s Pareto frontier; faded dots are dominated\./.test(fig5.caption) ? "Each line is one method family’s Pareto frontier; faded dots are dominated." : ""} ${adapted("Hover near a point to read it; click a family below to hide or show it.")}</p></div>`;
+      ${fig5.caption.includes("Each line is one method family’s Pareto frontier; faded dots are dominated.")
+        ? '<p class="chart-note">Each line is one method family’s Pareto frontier; faded dots are dominated.</p>' : ""}</div>`;
     const box = $(".pareto-box", host), svgEl = $("svg.pareto", host), chartBox = $(".pb-chart", host);
     seg($(".pb-bb", host), BACKBONES.map((b) => ({ value: b, label: esc(b) })), st.bb, (v) => { st.bb = v; draw(); }, "Backbone");
     seg($(".pb-metric", host), METRICS.map((m) => ({ value: m.k, label: m.name })), st.metric, (v) => { st.metric = v; draw(); }, "Metric");
@@ -218,9 +218,9 @@
         show(seq[k]);
       };
       svgEl.onblur = hide;
-      svgEl.onclick = () => { if (!box.classList.contains("in-dlg")) expandInto(`${$("#h-pareto").textContent}: ${esc(st.bb)}`, box); };
+      svgEl.onclick = () => { if (!box.classList.contains("in-dlg")) expandInto(`${esc(copy.results.heading)}: ${esc(st.bb)}`, box); };
     }
-    $(".chart-x", host).addEventListener("click", (e) => { e.stopPropagation(); if (!box.classList.contains("in-dlg")) expandInto($("#h-pareto").textContent, box); });
+    $(".chart-x", host).addEventListener("click", (e) => { e.stopPropagation(); if (!box.classList.contains("in-dlg")) expandInto(esc(copy.results.heading), box); });
     new ResizeObserver(draw).observe(chartBox);
     draw();
   })();
@@ -230,7 +230,7 @@
   function table(host, views) {
     const st = { v: 0, sort: null, delta: false };
     host.innerHTML = `${views.length > 1 ? `<div class="tb-head"></div>` : ""}<p class="tbl-cap"></p>
-      <div class="tb-tools"><label class="switch"><input type="checkbox" class="dl"> ${adapted("Change vs. no loop")}</label><button type="button" class="tbl-reset" disabled>Paper order</button></div>
+      <div class="tb-tools"><label class="switch"><input type="checkbox" class="dl"> Change vs. no loop</label><button type="button" class="tbl-reset" disabled>Paper order</button></div>
       <div class="tbl-scroll"><table class="wt"></table></div>`;
     if (views.length > 1) tabs($(".tb-head", host), views.map((v, i) => ({ value: i, label: esc(v.name) })), 0, (i) => { st.v = i; st.sort = null; render(); }, "Backbone");
     const tbl = $("table", host), cap = $(".tbl-cap", host), reset = $(".tbl-reset", host);
@@ -260,7 +260,7 @@
           if (base && base !== r && !isNaN(c.v)) {
             const d = c.v - base.cells[j].v, dp = Math.max(decimals(c.html), decimals(base.cells[j].html)), good = T.cols[j].dir * d > 0;
             dl = `<span class="delta ${d === 0 ? "" : good ? "up" : "down"}">${d > 0 ? "+" : d < 0 ? "−" : "±"}${Math.abs(d).toFixed(dp)}</span>`;
-          } else if (base === r) dl = `<span class="delta base">${adapted("base")}</span>`;
+          } else if (base === r) dl = '<span class="delta base">base</span>';
           return `<td>${c.html}${dl}</td>`;
         }).join("");
         const meth = r.method.replace(/<span class="cites">.*?<\/span>/g, "");

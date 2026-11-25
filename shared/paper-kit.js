@@ -73,8 +73,8 @@
     root.querySelectorAll("a.xref-supp").forEach((a) => (a.title = "In the supplementary material"));
   }
 
-  // Wording that is NOT from the paper (site copy, adapted phrases) goes through this, so it shows pink.
-  const adapted = (html) => `<mark class="adapted" title="Not verbatim from the paper">${html}</mark>`;
+  // Track website copy that is adapted from the paper or written for the site.
+  const adapted = (html) => `<span class="adapted">${html}</span>`;
 
   window.JelloKit = { P, D, asset, math, blocksHTML, sectionHTML, floatHTML, floatLabel, referencesHTML, citeTitles, adapted, refByKey };
 })();

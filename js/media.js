@@ -1,7 +1,7 @@
 // Abstract glossary, Fig. 2a samples beside it, gallery with detail panel, synced real videos, BibTeX footer,
 // section headings and verbatim excerpts, rail.
 (() => {
-  const { P, D, SUPP, $, $$, H, asset, full, adapted, RM, findSec, blocksOf, sent, math, citeCards, bindCards, seg, tabs, openViewer, esc, secHead, plain, bbSort } = JC;
+  const { P, D, SUPP, copy, $, $$, H, asset, full, adapted, RM, findSec, math, citeCards, bindCards, seg, tabs, openViewer, esc, plain, bbSort } = JC;
 
   // ================================================================== abstract with glossary popovers
   (function glossary() {
@@ -25,7 +25,7 @@
       { term: "Test-time scaling (TTS)", match: "test-time scaling (TTS)", from: ["sec:related", ["all spend compute on selecting among candidates"]] },
     ];
     GLOSS.forEach((g) => { const html = secHTML(g.from[0]); g.def = g.from[1].map((k) => sentence(html, k)).filter(Boolean).join(" "); g.src = secNum(g.from[0]); });
-    let html = P.abstract;
+    let html = copy.home.abstract;
     GLOSS.forEach((g, i) => {
       const re = new RegExp(g.match.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"), "g"); let m, pos = -1;
       while ((m = re.exec(html))) { const before = html.slice(0, m.index); if (before.lastIndexOf("<") > before.lastIndexOf(">")) continue; if ((before.match(/<button class="term/g) || []).length > (before.match(/<\/button>/g) || []).length) continue; pos = m.index; break; }
@@ -44,11 +44,10 @@
   // ================================================================== qualitative pairs (paper Fig. 4), round-1 01 gallery format:
   // backbone switch, three columns (sampler), no-loop image above the JELLO image, block-call badge top left.
   (function qualitative() {
-    const F = P.floats["fig:qualitative"], Q = bbSort(D.qualitative, (q) => q.backbone);
-    const lead = F.caption.match(/^<strong>(.*?)\.?<\/strong>/);
-    $("#h-qual").textContent = lead ? lead[1] : "Qualitative results by backbone";
+    const Q = bbSort(D.qualitative, (q) => q.backbone);
+    $("#h-qual").textContent = copy.samples.heading;
     const cap = $("#q4-cap");
-    cap.innerHTML = plain(F.caption.replace(/^<strong>.*?<\/strong>\s*/, "")); math(cap);
+    cap.innerHTML = copy.samples.caption; math(cap);
     const grid = $("#q4-grid");
     const items = (q) => q.pairs.map((p) => ({
       title: `${esc(q.backbone)}, ${esc(p.column)}`,
@@ -86,7 +85,6 @@
             imgs: bb.arms.map((a) => ({ src: bb.path.replace("<arm>", a.arm).replace("<NNN>", nnn(p.index)), full: bb.full.replace("<arm>", a.arm).replace("<NNN>", nnn(p.index)), label: a.name, ours: a.ours, sub: `T = ${a.T}, ${a.blockCalls} block calls` })),
           })),
         })),
-        note: adapted(`Same prompt and seed in every column; seed = 2026 + prompt index. These images are print resolution, ${Math.min(...G.backbones.map((b) => b.px))}–${Math.max(...G.backbones.map((b) => b.px))} px.`),
       },
     };
     const st = { src: "supp", set: 0, item: 0, pc: [0.5, 0.45], Z: 3 };
@@ -95,16 +93,14 @@
       <div class="gal-picks" role="group" aria-label="Prompt"></div>
       <p class="gal-prompt"></p>
       <div class="gal-row"></div>
-      <div class="gal-detail-h"><span>${adapted("Detail: move over any image; every column shows the same region.")}</span><span class="gal-z"></span></div>
-      <div class="gal-detail" aria-hidden="true"></div>
-      <p class="gal-note"></p>`;
+      <div class="gal-z"></div>
+      <div class="gal-detail" aria-hidden="true"></div>`;
     seg($(".gal-z", host), [2, 3, 4].map((z) => ({ value: z, label: `×${z}` })), st.Z, (v) => { st.Z = v; detail(); }, "Detail magnification");
     const row = $(".gal-row", host), det = $(".gal-detail", host), picks = $(".gal-picks", host);
     function frame() {
       const src = SOURCES[st.src], tabHost = $(".gal-tabs", host);
       tabHost.innerHTML = "";
       if (src.sets.length > 1) tabs(tabHost, src.sets.map((s, i) => ({ value: i, label: s.name })), st.set, (v) => { st.set = v; st.item = Math.min(st.item, src.sets[v].items.length - 1); items(); }, "Backbone");
-      $(".gal-note", host).innerHTML = src.note;
       items();
     }
     function items() {
@@ -141,8 +137,9 @@
 
   // ================================================================== real videos, side by side, one transport
   (function videos() {
-    $("#h-video").innerHTML = secHead("sec:exp:video");
-    const xv = $("#x-video"); xv.innerHTML = plain(sent("sec:exp:video", 0, "Compared with a 32-step", 2));
+    $("#h-video").textContent = copy.video.heading;
+    $("#x-video").innerHTML = copy.video.introduction;
+    math($("#x-video"));
     const V = SUPP.videos, host = $("#vid");
     const st = { clip: 0, k: 0, arms: new Set(V.arms.map((a) => a.arm)) };
     host.innerHTML = `<div class="vd-picks" role="group" aria-label="Video prompt">${V.clips.map((c, i) => `<button type="button" data-i="${i}" aria-pressed="${i === 0}" title="${esc(c.title)}"><img src="${asset(c.posters.jello)}" alt=""><span>${esc(c.title)}</span></button>`).join("")}</div>
@@ -154,7 +151,7 @@
         <span class="vd-t num"></span>
       </div>
       <p class="vd-prompt"></p>`;
-    seg($(".vd-k", host), [0, 1].map((k) => ({ value: k, label: k === 0 ? adapted("First sample") : adapted("Second sample") })), st.k, (v) => { st.k = v; load(); }, "Sample");
+    seg($(".vd-k", host), copy.video.sampleLabels.map((label, k) => ({ value: k, label: esc(label) })), st.k, (v) => { st.k = v; load(); }, "Seed");
     const grid = $(".vd-grid", host), range = $(".vd-range", host), tlab = $(".vd-t", host), playBtn = $(".vd-play", host);
     let vids = [], playing = false, raf = 0;
     const fps = V.fps;
@@ -210,15 +207,15 @@
     block.addEventListener("keydown", (e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); copy(); } });
   })();
 
-  // ================================================================== section headings and verbatim excerpts
+  // ================================================================== section headings and introductions
   // (runs after method.js, so the page owns these elements)
   (function headings() {
-    $("#h-method").textContent = secHead("sec:method");
-    $("#x-method").innerHTML = `<p class="lede">${plain(sent("sec:intro", 2, "Rather than prescribing"))} ${plain(sent("sec:intro", 2, "Through this, JELLO learns"))}</p>`;
-    $("#h-search").textContent = secHead("sec:method:search");
-    $("#x-select").innerHTML = plain(sent("sec:method:search", 4, "Each generation scores", 2));
-    $("#h-sched").textContent = secHead("sec:method:schedules");
-    $("#x-pattern").innerHTML = plain(blocksOf("sec:exp:ablation")[1].html);
+    $("#h-method").textContent = copy.method.heading;
+    $("#x-method").innerHTML = `<p class="lede">${copy.method.introduction}</p>`;
+    $("#h-search").textContent = copy.geneticAlgorithm.heading;
+    $("#x-select").innerHTML = copy.geneticAlgorithm.introduction;
+    $("#h-sched").textContent = copy.schedules.heading;
+    $("#x-pattern").innerHTML = copy.schedules.introduction;
     ["#x-method", "#x-select", "#x-pattern"].forEach((id) => math($(id)));
   })();
 

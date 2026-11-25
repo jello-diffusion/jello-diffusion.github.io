@@ -3,12 +3,11 @@
 // Everything on screen is a pure function of the playhead time, so the progress bar can scrub to any moment.
 (() => {
   "use strict";
-  const { $, S, H, asset, full, adapted, RM, schedule, ranges, fmtR, openViewer, esc, SUPP, P, math } = JC;
+  const { $, S, H, asset, full, RM, schedule, ranges, fmtR, openViewer, esc, SUPP, copy, formatCopy, math } = JC;
   const host = $("#tz");
   if (!host) return;
   const TR = SUPP.trajectory, SCH = schedule("PixelUMM"), T = SCH.steps, NB = SCH.blocks, M = SCH.M;
   const X0 = (k) => TR.steps[k - 1].x0, XT = (k) => (k <= 0 ? TR.noise : TR.steps[k - 1].xt);
-  const pk = (s) => adapted(s); // every narrated sentence and on-figure label is new wording: pink
   const times = (r) => (r === 2 ? "twice" : r === 3 ? "three times" : `${r} times`);
   const listAnd = (a) => (a.length < 2 ? a.join("") : `${a.slice(0, -1).join(", ")} and ${a.at(-1)}`);
   const rangesOf = (k) => ranges(M[k - 1]);
@@ -17,21 +16,16 @@
   // preload every frame of the trajectory so scrubbing never flashes
   [TR.noise, TR.jelloFinal, TR.noloopFinal, ...TR.steps.flatMap((s) => [s.x0, s.xt])].forEach((p) => { const i = new Image(); i.src = asset(p); });
 
-  // ================================================================ narration (all pink)
+  // ================================================================ narration
   const firstLoops = rangesOf(1);
+  const narration = copy.teaser.narration;
   const NAR = {
-    noise: "Generation starts from pure random noise.",
-    enter: "The noisy image goes into the DiT.",
-    stack: "PixelUMM’s DiT is a stack of 36 transformer blocks.",
-    adapter: "Every block carries a small adapter θ that JELLO trains alongside the loop schedule.",
-    pass: "The blocks run one after another, from the bottom up.",
-    loop: `Green blocks are looped: at this step the learned schedule runs each of them ${times(firstLoops[0].runs)}.`,
-    loopRest: firstLoops.length > 1 ? `${blocksText(firstLoops.slice(1)).replace(/^b/, "B")} loop too.` : "",
-    out: "Out comes the model’s estimate of the clean image.",
-    update: "The sampler moves the noisy image a small step toward that estimate, so it is now slightly less noisy.",
-    step2: "Step 2: the slightly less noisy image goes back in, and the pass repeats with a sharper estimate.",
-    final: `After step ${T} the noise is gone: this is the final image.`,
-    compare: "Next to it, PixelUMM from the same noise and prompt without loops or adapters.",
+    ...narration,
+    loop: formatCopy(narration.loop, { repetitions: times(firstLoops[0].runs) }),
+    loopRest: firstLoops.length > 1
+      ? formatCopy(narration.loopRest, { blocks: blocksText(firstLoops.slice(1)).replace(/^b/, "B") })
+      : "",
+    final: formatCopy(narration.final, { steps: T }),
   };
   // fast steps 3..T: one sentence per run of steps that share a schedule, generated from the data
   const groups = [];
@@ -147,12 +141,12 @@
   // ================================================================ DOM
   host.innerHTML = `
     <div class="tz-root">
-      <div class="tz-stage" data-feedback-item="Teaser: narrated forward pass (figure)">
+      <div class="tz-stage">
         <svg class="tz-svg" role="group" aria-label="PixelUMM with JELLO generating an image: noise goes through a stack of 36 transformer blocks, some of which run twice, and comes out as an estimate of the clean image, step after step."></svg>
         <div class="tz-labs" aria-hidden="true"></div>
       </div>
-      <p class="tz-sub" data-feedback-item="Teaser: subtitles"></p>
-      <div class="tz-ctl" data-feedback-item="Teaser: video controls"></div>
+      <p class="tz-sub"></p>
+      <div class="tz-ctl"></div>
     </div>`;
   const stage = $(".tz-stage", host), svg = $(".tz-svg", host), labs = $(".tz-labs", host), subEl = $(".tz-sub", host), ctl = $(".tz-ctl", host);
 
@@ -218,12 +212,12 @@
     E.hit = S("rect", { class: "tz-hit", rx: 6, tabindex: 0, role: "button", "aria-label": "Open the current image at full resolution" }, svg);
     E.hit.addEventListener("click", openHere);
     E.hit.addEventListener("keydown", (e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); openHere(); } });
-    // HTML labels (pink marks stay crisp at any figure size)
+    // HTML labels
     labs.innerHTML = "";
     E.L = {};
     for (const id of ["chip", "tile", "blocks", "adapter", "loop", "cmpL", "cmpR"]) E.L[id] = H("div", { class: `tz-lbl tz-l-${id}` }, "", labs);
-    E.L.blocks.innerHTML = pk("36 transformer blocks");
-    E.L.adapter.innerHTML = pk("adapter θ on every block, trained by JELLO");
+    E.L.blocks.textContent = "36 transformer blocks";
+    E.L.adapter.textContent = "adapter θ on every block, trained by JELLO";
     E.L.cmpL.innerHTML = `<span class="tz-ours">JELLO</span>`;
     E.L.cmpR.innerHTML = "No loop";
     place(E.L.blocks, G.lab.blocks); place(E.L.adapter, G.lab.adapter); place(E.L.tile, G.lab.tile); place(E.L.chip, G.lab.chip);
@@ -366,7 +360,7 @@
     if (gs.length) { f.lab.loop = { text: `${blocksText(gs.slice(0, 1))} ${gs[0].a === gs[0].b ? "runs" : "run"} ${times(gs[0].runs)} at this step`, b: gs[0].a, op: 1 }; }
     for (let b = 0; b < NB; b++) f.hits[b] = M[k - 1][b] > 1 ? M[k - 1][b] : 0;
     const g = groups.find((x) => k >= x.a && k <= x.b);
-    f.sub = k === 1 ? "Step 1: the noisy image (small) goes into the 36 blocks at the bottom, the green blocks run twice, and out comes the model’s estimate of the clean image (large)."
+    f.sub = k === 1 ? NAR.stillStep1
       : k === 2 ? NAR.step2 : g.text;
     return f;
   }
@@ -431,13 +425,13 @@
       const l = f.lab[id], el = E.L[id];
       op(el, l ? l.op : 0);
       if (!l) continue;
-      if (l.text != null && el._t !== l.text) { el._t = l.text; el.innerHTML = pk(l.text); }
+      if (l.text != null && el._t !== l.text) { el._t = l.text; el.textContent = l.text; }
       if (id === "loop" && el._b !== l.b) { el._b = l.b; place(el, G.lab.loop(l.b)); }
     }
     place(E.L.cmpL, { x: G.cmp[0].x + G.cmp[0].w / 2, y: G.cmpLab, a: "t" });
     place(E.L.cmpR, { x: G.cmp[1].x + G.cmp[1].w / 2, y: G.cmpLab, a: "t" });
     // subtitle, step label, progress
-    if (subEl._s !== f.sub) { subEl._s = f.sub; subEl.innerHTML = f.sub ? pk(f.sub) : "&nbsp;"; }
+    if (subEl._s !== f.sub) { subEl._s = f.sub; subEl.textContent = f.sub || "\u00a0"; }
     const kk = f.cmp > 0 || f.ch === 6 ? T : f.k;
     if (stepEl._k !== kk) { stepEl._k = kk; stepEl.innerHTML = `<i>t</i> = ${kk} / ${T}`; }
     if (chapEl._c !== f.ch) { chapEl._c = f.ch; chapEl.textContent = CH[f.ch]; }
@@ -514,7 +508,7 @@
     if (playing) { setPlaying(false); resume = false; }
     const items = TR.steps.map((s) => ({
       title: `PixelUMM + JELLO, step ${s.step} of ${T}`,
-      imgs: [{ src: s.x0, full: full(s.x0), label: pk("estimate of the clean image"), ours: true }, { src: s.xt, full: full(s.xt), label: pk("noisy image after this step") }],
+      imgs: [{ src: s.x0, full: full(s.x0), label: "estimate of the clean image", ours: true }, { src: s.xt, full: full(s.xt), label: "noisy image after this step" }],
       info,
     }));
     openViewer(items, Math.max(0, Math.min(T, f.k || 1) - 1));
@@ -602,8 +596,6 @@
   // debug hook for screenshots (read-only peek + seek)
   window.__tz = { total: TOTAL, chapters: CH.map((c, i) => ({ c, t0: chStart[i], t1: chEnd[i] })), seek: (x) => { if (!RM) { setPlaying(false); started = true; seek(x); } }, play: () => !RM && setPlaying(true), groups };
 
-  // caption: Fig. 1's first three sentences, verbatim
-  const cap = P.floats["fig:teaser"].caption;
   const capEl = $("#tz-cap");
-  if (capEl) { capEl.innerHTML = cap.slice(0, cap.indexOf("Each column represents")).trim(); math(capEl); }
+  if (capEl) { capEl.innerHTML = copy.teaser.caption; math(capEl); }
 })();
