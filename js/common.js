@@ -1,7 +1,7 @@
-// R3 · single page. Shared helpers: DOM, tooltip, dialog, image viewer, rail, paper excerpts.
+// Shared DOM utilities, paper excerpts, and interactive controls.
 "use strict";
 window.JC = (() => {
-  const { P, D, asset, math, adapted, refByKey, floatLabel } = JelloKit;
+  const { P, D, asset, math, adapted, refByKey } = JelloKit;
   const SUPP = window.JELLO_SUPP;
   const copy = window.JELLO_COPY;
   const formatCopy = (template, values) => template.replace(/\{(\w+)\}/g, (token, name) => values[name] ?? token);
@@ -23,9 +23,7 @@ window.JC = (() => {
     return e;
   };
   const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
-  const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
   const full = (p) => p.replace(/^assets\//, "assets/full/").replace(/\.webp$/, ".png");
-  const K = (tex) => { try { return katex.renderToString(tex, { throwOnError: false }); } catch { return tex; } };
   function mulberry32(a) {
     return function () {
       a |= 0; a = (a + 0x6d2b79f5) | 0;
@@ -44,14 +42,6 @@ window.JC = (() => {
     return null;
   }
   const blocksOf = (id) => findSec(id).blocks;
-  // verbatim run of sentences from the one starting with `from` to the one ending with `to`
-  function excerpt(id, i, from, to) {
-    const html = blocksOf(id)[i].html;
-    const a = from ? html.indexOf(from) : 0;
-    const b = to ? html.indexOf(to, Math.max(a, 0)) : -1;
-    if (a < 0) { console.warn("excerpt start not found", id, from); return ""; }
-    return html.slice(a, b < 0 ? html.length : b + to.length);
-  }
   // n whole sentences starting at the sentence that begins with `start`
   function sent(id, i, start, n = 1) {
     const html = blocksOf(id)[i].html;
@@ -63,12 +53,14 @@ window.JC = (() => {
     while ((m = re.exec(html))) { if (++k === n) { end = m.index + 1; break; } }
     return html.slice(a, end);
   }
-  const secNum = (id) => { for (const s of P.sections) { if (s.id === id) return s.num; for (const u of s.subsections) if (u.id === id) return u.num; } return ""; };
 
   // ---------------------------------------------------------------- tooltip (charts) and hover cards (citations)
   const tipEl = $("#tip");
   const tip = {
     show(html, x, y) {
+      // Tooltips must share the dialog’s top layer when a chart is expanded.
+      const layer = dlg.open ? dlg : document.body;
+      if (tipEl.parentElement !== layer) layer.append(tipEl);
       tipEl.innerHTML = html; tipEl.hidden = false;
       const w = tipEl.offsetWidth, h = tipEl.offsetHeight;
       let left = x + 14, top = y + 14;
@@ -82,11 +74,20 @@ window.JC = (() => {
 
   const card = $("#gcard");
   let cardOwner = null, hideT = 0;
+  function setCardState(trigger, open) {
+    if (trigger.matches("a[href]")) {
+      if (open) trigger.setAttribute("aria-describedby", card.id);
+      else trigger.removeAttribute("aria-describedby");
+    } else {
+      trigger.setAttribute("aria-expanded", String(open));
+    }
+  }
   function showCard(btn, html) {
     clearTimeout(hideT);
-    if (cardOwner && cardOwner !== btn) cardOwner.setAttribute("aria-expanded", "false");
-    cardOwner = btn; btn.setAttribute("aria-expanded", "true");
+    if (cardOwner && cardOwner !== btn) setCardState(cardOwner, false);
+    cardOwner = btn;
     card.innerHTML = html; math(card); card.classList.add("open");
+    setCardState(btn, true);
     const r = btn.getBoundingClientRect(), cw = card.offsetWidth, ch = card.offsetHeight;
     let left = r.left + scrollX + r.width / 2 - cw / 2;
     left = Math.max(12 + scrollX, Math.min(left, scrollX + innerWidth - cw - 12));
@@ -95,19 +96,25 @@ window.JC = (() => {
     card.style.left = left + "px"; card.style.top = top + "px";
   }
   function hideCard(now) {
-    const go = () => { card.classList.remove("open"); if (cardOwner) cardOwner.setAttribute("aria-expanded", "false"); cardOwner = null; };
+    const go = () => { card.classList.remove("open"); if (cardOwner) setCardState(cardOwner, false); cardOwner = null; };
     clearTimeout(hideT); now ? go() : (hideT = setTimeout(go, 160));
   }
   card.addEventListener("mouseenter", () => clearTimeout(hideT));
   card.addEventListener("mouseleave", () => hideCard());
-  document.addEventListener("keydown", (e) => { if (e.key === "Escape" && cardOwner) { const o = cardOwner; hideCard(true); o.focus(); } });
-  document.addEventListener("click", (e) => { if (!e.target.closest(".term, .gcard, a.cite")) hideCard(true); });
+  document.addEventListener("keydown", (e) => { if (e.key === "Escape" && cardOwner) hideCard(true); });
+  document.addEventListener("click", (e) => { if (!card.contains(e.target) && !cardOwner?.contains(e.target)) hideCard(true); });
   function bindCards(root, sel, htmlFor) {
     root.addEventListener("mouseover", (e) => { const b = e.target.closest(sel); if (b) showCard(b, htmlFor(b)); });
     root.addEventListener("mouseout", (e) => { const b = e.target.closest(sel); if (b && !b.contains(e.relatedTarget)) hideCard(); });
     root.addEventListener("focusin", (e) => { const b = e.target.closest(sel); if (b) showCard(b, htmlFor(b)); });
     root.addEventListener("focusout", (e) => { if (e.target.closest(sel) && !card.contains(e.relatedTarget)) hideCard(); });
-    root.addEventListener("click", (e) => { const b = e.target.closest(sel); if (b) { e.preventDefault(); cardOwner === b && card.classList.contains("open") ? hideCard(true) : showCard(b, htmlFor(b)); } });
+    root.addEventListener("click", (e) => {
+      const trigger = e.target.closest(sel);
+      if (!trigger || trigger.matches("a[href]")) return;
+      e.preventDefault();
+      if (cardOwner === trigger) hideCard(true);
+      else showCard(trigger, htmlFor(trigger));
+    });
   }
   // citations inside quoted paper text: hover cards only, no jump to a reference list
   function citeCards(root) {
@@ -270,64 +277,6 @@ window.JC = (() => {
   };
   const fmtR = (g) => (g.a === g.b ? `${g.a + 1}` : `${g.a + 1}–${g.b + 1}`);
 
-  // ---------------------------------------------------------------- block stack (shared by teaser and explorer)
-  // Vertical stack of B cells, bottom = block 1. Each looped block: green, ×N marker, violet θ.
-  function blockStack(host, { blocks, compact = false, label = true }) {
-    const W = compact ? 168 : 230, cellH = compact ? 9 : 13, gap = compact ? 2 : 2.4;
-    const top = 6, x0 = compact ? 34 : 46, bw = compact ? 86 : 116, tw = compact ? 26 : 36;
-    const Hh = top + blocks * (cellH + gap) + 6;
-    const svg = S("svg", { class: "stack", viewBox: `0 0 ${W} ${Hh}`, role: "img", "aria-label": `Stack of ${blocks} DiT blocks` }, host);
-    const rows = [];
-    for (let b = 0; b < blocks; b++) {
-      const y = top + (blocks - 1 - b) * (cellH + gap);
-      const g = S("g", { class: "blk", "data-b": b }, svg);
-      const r = S("rect", { class: "cell", x: x0, y, width: bw, height: cellH, rx: 2 }, g);
-      const th = S("rect", { class: "theta", x: x0 + bw + 4, y, width: tw, height: cellH, rx: 2 }, g);
-      const tt = S("text", { class: "theta-t", x: x0 + bw + 4 + tw / 2, y: y + cellH / 2 + (compact ? 3 : 4), "text-anchor": "middle" }, g); tt.textContent = "θ";
-      const mk = S("text", { class: "times", x: x0 - 6, y: y + cellH / 2 + (compact ? 3 : 4), "text-anchor": "end" }, g);
-      const p1 = S("circle", { class: "pass", cx: x0 + bw - 9, cy: y + cellH / 2, r: compact ? 1.8 : 2.4 }, g);
-      const p2 = S("circle", { class: "pass", cx: x0 + bw - 3.5 - (compact ? 0 : 0), cy: y + cellH / 2, r: compact ? 1.8 : 2.4 }, g);
-      if (label && (b === 0 || b === blocks - 1 || (!compact && (b + 1) % 6 === 0))) {
-        const n = S("text", { class: "bnum", x: x0 + 6, y: y + cellH / 2 + (compact ? 3 : 4) }, g); n.textContent = b + 1;
-      }
-      rows.push({ g, r, th, mk, p: [p1, p2], y });
-    }
-    return {
-      svg, rows, geom: { x0, bw, top, cellH, gap, W, H: Hh, yTop: top, yBot: top + blocks * (cellH + gap) - gap },
-      setStep(col) { // static state for one step column (runs per block)
-        rows.forEach((row, b) => {
-          const r = col[b];
-          row.g.classList.toggle("loop", r > 1);
-          row.g.classList.remove("on", "done", "again");
-          row.mk.textContent = r > 1 ? `×${r}` : "";
-          row.p.forEach((c, i) => c.classList.toggle("show", r > 1 && i < r));
-          row.p.forEach((c) => c.classList.remove("hit"));
-        });
-      },
-      clear() { rows.forEach((row) => row.g.classList.remove("on", "done", "again")); rows.forEach((row) => row.p.forEach((c) => c.classList.remove("hit"))); },
-    };
-  }
-  // play one forward pass on a stack; token() returns false when cancelled
-  async function runPass(stack, col, alive, speed = 1) {
-    stack.clear();
-    for (let b = 0; b < col.length; b++) {
-      const row = stack.rows[b], runs = col[b];
-      for (let r = 0; r < runs; r++) {
-        if (!alive()) return false;
-        row.g.classList.add("on");
-        if (r > 0) row.g.classList.add("again");
-        if (runs > 1) row.p[r] && row.p[r].classList.add("hit");
-        await sleep((runs > 1 ? 130 : 24) * speed);
-        if (!alive()) return false;
-        row.g.classList.remove("on");
-        if (runs > 1 && r < runs - 1) await sleep(80 * speed);
-      }
-      row.g.classList.add("done");
-    }
-    return true;
-  }
-
-  // ---------------------------------------------------------------- tables from paper HTML
   function parseTable(ref) {
     const f = P.floats[ref];
     const doc = new DOMParser().parseFromString(f.html, "text/html");
@@ -353,50 +302,59 @@ window.JC = (() => {
   }
   const plainMethod = (h) => { const d = document.createElement("div"); d.innerHTML = h; $$(".cites", d).forEach((c) => c.remove()); $$(".m", d).forEach((m) => (m.textContent = m.textContent.replace(/\{=\}/g, "=").replace(/\\le/g, "≤").replace(/[{}\\]/g, ""))); return d.textContent.trim(); };
 
-  // ---------------------------------------------------------------- rail (DiT blocks as navigation, quiet grey)
-  // Grey blocks throughout; the current section is only a darker grey. No colour, no visit counts.
-  const RAIL = [
-    { id: "top", label: "Title" },
-    { id: "abstract", label: "Abstract" },
-    { id: "qualitative", label: "Samples" },
-    { id: "method", label: "Method" },
-    { id: "alg:jello", label: "Algorithm", sub: true },
-    { id: "results", label: copy.results.heading },
-    { id: "tables", label: "Tables", sub: true },
-    { id: "gallery", label: "More samples", sub: true },
-    { id: "sec:exp:video", label: "Videos", sub: true },
-    { id: "adds", label: "Learned loops", sub: true },
-    { id: "schedules", label: "Schedules" },
-    { id: "bibtex", label: "BibTeX" },
-  ];
+  // Run once as an element approaches the viewport.
+  function whenNear(element, start, rootMargin = "240px 0px") {
+    const observer = new IntersectionObserver(([entry]) => {
+      if (!entry.isIntersecting) return;
+      observer.disconnect();
+      start();
+    }, { rootMargin });
+    observer.observe(element);
+  }
+
   function rail() {
     const list = $("#rail-list");
-    list.innerHTML = RAIL.map((r) => `<li class="${r.sub ? "sub" : ""}"><a class="blk" href="#${r.id}" data-id="${r.id}"><span class="box"></span><span class="lbl">${r.label}</span></a></li>`).join("");
     const strip = $(".strip-blocks");
-    strip.innerHTML = RAIL.map((r) => `<i class="${r.sub ? "sub" : ""}" data-id="${r.id}"></i>`).join("");
-    let now = null;
-    const paint = () => {
-      RAIL.forEach((r) => {
-        const a = $(`a.blk[data-id="${CSS.escape(r.id)}"]`, list), i = $(`i[data-id="${CSS.escape(r.id)}"]`, strip);
-        a.classList.toggle("now", r.id === now); i.classList.toggle("now", r.id === now);
-        if (r.id === now) a.setAttribute("aria-current", "location"); else a.removeAttribute("aria-current");
-      });
-      $(".strip-cur").textContent = (RAIL.find((x) => x.id === now) || RAIL[0]).label;
-    };
-    const track = () => {
-      const y = innerHeight * 0.33;
-      let id = RAIL[0].id;
-      for (const r of RAIL) { const e = document.getElementById(r.id); if (e && e.getBoundingClientRect().top <= y) id = r.id; }
-      if (innerHeight + scrollY >= document.documentElement.scrollHeight - 4) id = RAIL.at(-1).id;
-      document.body.classList.toggle("past-top", scrollY > innerHeight * 0.5);
-      if (id !== now) { now = id; paint(); }
-    };
-    let raf = 0;
-    addEventListener("scroll", () => { if (!raf) raf = requestAnimationFrame(() => { raf = 0; track(); }); }, { passive: true });
+    const label = $(".strip-cur");
     const btn = $(".strip-btn");
-    btn.addEventListener("click", () => btn.setAttribute("aria-expanded", document.body.classList.toggle("rail-open")));
-    list.addEventListener("click", () => { document.body.classList.remove("rail-open"); btn.setAttribute("aria-expanded", "false"); });
-    track(); paint();
+    const sections = $$("a.blk", list).map((link) => ({
+      link,
+      anchor: document.getElementById(link.hash.slice(1)),
+      label: link.textContent,
+      block: H("i", { class: link.parentElement.className }, null, strip),
+    }));
+    let current;
+    const track = () => {
+      const y = innerHeight / 3;
+      let section = sections[0];
+      for (const item of sections) {
+        if (item.anchor.getBoundingClientRect().top <= y) section = item;
+      }
+      if (innerHeight + scrollY >= document.documentElement.scrollHeight - 4) section = sections.at(-1);
+      document.body.classList.toggle("past-top", scrollY > innerHeight / 2);
+      if (section === current) return;
+      current?.link.removeAttribute("aria-current");
+      current?.link.classList.remove("now");
+      current?.block.classList.remove("now");
+      current = section;
+      current.link.setAttribute("aria-current", "location");
+      current.link.classList.add("now");
+      current.block.classList.add("now");
+      label.textContent = current.label;
+    };
+
+    let raf = 0;
+    addEventListener("scroll", () => {
+      if (!raf) raf = requestAnimationFrame(() => { raf = 0; track(); });
+    }, { passive: true });
+    btn.addEventListener("click", () => {
+      btn.setAttribute("aria-expanded", document.body.classList.toggle("rail-open"));
+    });
+    list.addEventListener("click", () => {
+      document.body.classList.remove("rail-open");
+      btn.setAttribute("aria-expanded", "false");
+    });
+    requestAnimationFrame(track);
   }
 
   // client's backbone order: PixelUMM, MiniT2I (then its MeanFlow variant), Scale-RAE 2.4B, Scale-RAE 9.8B, RAEv2
@@ -412,7 +370,6 @@ window.JC = (() => {
   const bbSort = (list, name = (x) => x) => list.slice().sort((a, b) => bbRank(name(a)) - bbRank(name(b)));
   // paper heading, verbatim title without its section number (client: no paper numbering on the page)
   const secHead = (id) => { const s = findSec(id); return s ? s.title : ""; };
-  const xsrc = () => ""; // source tags dropped in round 3
   // Paper text as plain page text: drop citation brackets, parenthetical cross-references "(Fig. 5 and Tab. 1)",
   // and any remaining sentence that still points at a numbered table, figure or section. Wording is otherwise unchanged.
   function plain(html) {
@@ -426,23 +383,40 @@ window.JC = (() => {
     return parts.filter((x) => !/class="xref/.test(x)).map((x) => x.trim()).join(" ");
   }
 
-  // ---------------------------------------------------------------- page text
-  function fillText() {
-    const { title, subtitle, expansion, authors, venue } = copy.home;
-    document.title = `${title}: ${subtitle}`;
-    $("#t-short").textContent = title;
-    $("#t-long").textContent = subtitle;
-    $("#t-exp").textContent = expansion;
-    $(".authors").textContent = authors;
-    $(".venue").textContent = venue;
-    $(".rail-head").textContent = title;
-    $("#h-gal").innerHTML = adapted(copy.results.galleryHeading);
-    $("#h-adds").innerHTML = adapted(copy.results.dimensionsHeading);
-    $(".bib-note").innerHTML = adapted(copy.bibtex.placeholder);
-  }
-
-  return { P, D, SUPP, copy, formatCopy, asset, math, adapted, floatLabel, RM, $, $$, S, H, esc, sleep, full, K, mulberry32, findSec, blocksOf, excerpt, sent, secNum,
-    tip, bindCards, citeCards, openDialog, onClose, openViewer, expandInto, EXPAND, seg, tabs, schedule, ranges, fmtR, blockStack, runPass,
-    parseTable, plainMethod, rail, fillText, secHead, xsrc, plain, bbRank, bbSort };
+  return { P, D, SUPP, copy, formatCopy, asset, math, adapted, RM, $, $$, S, H, esc, full, mulberry32, findSec, sent,
+    tip, bindCards, citeCards, openDialog, onClose, openViewer, expandInto, EXPAND, seg, tabs, schedule, ranges, fmtR,
+    parseTable, plainMethod, rail, whenNear, secHead, plain, bbSort };
 })();
-JC.fillText();
+JC.rail();
+
+const widgetScriptUrl = document.currentScript.src;
+function loadWidget(path) {
+  if (location.protocol !== "file:") return import(path);
+
+  // Local files can load classic scripts even when the browser blocks module imports.
+  return new Promise((resolve, reject) => {
+    const script = document.createElement("script");
+    script.src = new URL(path, widgetScriptUrl);
+    script.onload = resolve;
+    script.onerror = () => reject(new Error(`Could not load ${path}`));
+    document.head.append(script);
+  });
+}
+
+for (const [selector, path] of [
+  ["#stepper", "./method.js"],
+  ["#sx", "./schedules.js"],
+]) {
+  const host = document.querySelector(selector);
+  host.dataset.pending = "";
+  JC.whenNear(host, async () => {
+    try {
+      await loadWidget(path);
+    } catch (error) {
+      host.textContent = "The interactive view could not load.";
+      console.error(error);
+    } finally {
+      delete host.dataset.pending;
+    }
+  }, "560px 0px");
+}

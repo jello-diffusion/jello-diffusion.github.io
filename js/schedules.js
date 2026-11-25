@@ -116,13 +116,13 @@
         </div>
         <aside class="sx-side" aria-label="Schedule and adapter summary">
           <section class="sx-summary-loops">
-            <h4 class="sx-h">Loops</h4>
+            <h3 class="sx-h">Loops</h3>
             <dl class="sx-ledger"></dl>
             <ul class="sx-facts"></ul>
             <p class="sx-quote"></p>
           </section>
           <section class="sx-summary-adapter" hidden>
-            <h4 class="sx-h sx-h-ad">Adapters</h4>
+            <h3 class="sx-h sx-h-ad">Adapters</h3>
             <ul class="sx-facts sx-facts-ad"></ul>
           </section>
         </aside>
@@ -257,8 +257,7 @@
 
     if (ad) { // info note on the weight bars (verbatim figure legend)
       const lab = H("div", { class: "sx-hlab", style: `left:${padL + gw + 8}px;top:2px` }, `<span class="sx-wl">W</span>`, scroller);
-      infoButton(lab, `<span class="sx-pop-w"><i style="background:${VBAR}"></i>W: how much a block’s weights changed, ‖ΔW‖/‖W‖ (one adapter per block, shared by all steps)</span>
-        <span class="sx-pop-n">${A(`Bars run from 0 to ${ad.wMax}%, this backbone’s own scale. Hover a bar to see its block.`)}</span>`);
+      infoButton(lab, `<span class="sx-pop-w"><i style="background:${VBAR}"></i>W: how much a block’s weights changed, ‖ΔW‖/‖W‖ (one adapter per block, shared by all steps)</span>`);
     }
 
     const locate = (e) => {

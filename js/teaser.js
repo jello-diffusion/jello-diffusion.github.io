@@ -1,9 +1,9 @@
-// Teaser (r3-teaser): a narrated, video-like walk through PixelUMM + JELLO sampling the octopus prompt.
+// Narrated forward pass for the PixelUMM + JELLO teaser.
 // Noise -> into the DiT -> 36 blocks light bottom to top (looped blocks twice) -> clean-image estimate -> update -> next step.
 // Everything on screen is a pure function of the playhead time, so the progress bar can scrub to any moment.
 (() => {
   "use strict";
-  const { $, S, H, asset, full, RM, schedule, ranges, fmtR, openViewer, esc, SUPP, copy, formatCopy, math } = JC;
+  const { $, S, H, asset, full, RM, schedule, ranges, fmtR, openViewer, esc, SUPP, copy, formatCopy } = JC;
   const host = $("#tz");
   if (!host) return;
   const TR = SUPP.trajectory, SCH = schedule("PixelUMM"), T = SCH.steps, NB = SCH.blocks, M = SCH.M;
@@ -13,8 +13,20 @@
   const rangesOf = (k) => ranges(M[k - 1]);
   const sig = (k) => rangesOf(k).map((g) => `${g.a}-${g.b}x${g.runs}`).join(",");
   const blocksText = (gs) => { const n = gs.reduce((s, g) => s + g.b - g.a + 1, 0); return `${n === 1 ? "block" : "blocks"} ${listAnd(gs.map(fmtR))}`; };
-  // preload every frame of the trajectory so scrubbing never flashes
-  [TR.noise, TR.jelloFinal, TR.noloopFinal, ...TR.steps.flatMap((s) => [s.x0, s.xt])].forEach((p) => { const i = new Image(); i.src = asset(p); });
+  const preloaded = new Map();
+  let lastPreloadedStep;
+  function preloadStep(step) {
+    if (step === lastPreloadedStep) return;
+    lastPreloadedStep = step;
+    const paths = step < T ? [X0(step + 1), XT(step + 1)] : [TR.jelloFinal, TR.noloopFinal];
+    for (const path of paths) {
+      if (preloaded.has(path)) continue;
+      const image = new Image();
+      image.fetchPriority = "low";
+      image.src = asset(path);
+      preloaded.set(path, image);
+    }
+  }
 
   // ================================================================ narration
   const firstLoops = rangesOf(1);
@@ -139,15 +151,6 @@
   }
 
   // ================================================================ DOM
-  host.innerHTML = `
-    <div class="tz-root">
-      <div class="tz-stage">
-        <svg class="tz-svg" role="group" aria-label="PixelUMM with JELLO generating an image: noise goes through a stack of 36 transformer blocks, some of which run twice, and comes out as an estimate of the clean image, step after step."></svg>
-        <div class="tz-labs" aria-hidden="true"></div>
-      </div>
-      <p class="tz-sub"></p>
-      <div class="tz-ctl"></div>
-    </div>`;
   const stage = $(".tz-stage", host), svg = $(".tz-svg", host), labs = $(".tz-labs", host), subEl = $(".tz-sub", host), ctl = $(".tz-ctl", host);
 
   let G = null, E = {}; // geometry, element refs
@@ -155,7 +158,6 @@
   function build(narrow) {
     G = geom(narrow);
     host.classList.toggle("tz-narrow", narrow);
-    stage.style.aspectRatio = `${G.W} / ${G.H}`;
     svg.setAttribute("viewBox", `0 0 ${G.W} ${G.H}`);
     svg.innerHTML = `<defs>
         <clipPath id="tz-cb"><rect class="tz-cbr" rx="6"/></clipPath><clipPath id="tz-cn"><rect class="tz-cnr" rx="6"/></clipPath>
@@ -381,7 +383,8 @@
     const bigR = lerpR(G.big, G.cmp[0], f.cmp);
     [E.bigPh, E.bA, E.bB, E.cbr, E.hit].forEach((el) => setR(el, bigR));
     setR(E.nImg, G.cmp[1]); setR(E.cnr, G.cmp[1]);
-    setHref(E.nImg, TR.noloopFinal); op(E.gNo, f.cmp);
+    if (f.ch === 6) setHref(E.nImg, TR.noloopFinal);
+    op(E.gNo, f.cmp);
     E.gNo.style.transform = `translateX(${((1 - f.cmp) * 24).toFixed(1)}px)`;
     op(E.dia, 1 - f.cmp);
     // images
@@ -470,17 +473,29 @@
   let t = 0, playing = false, raf = 0, last = 0, resume = false, started = false;
   const playBtn = $(".tz-play", ctl), prog = $(".tz-prog", ctl);
   const segs = prog ? [...prog.querySelectorAll(".tz-seg i")] : [], knob = prog && $(".tz-knob", prog), tipEl = prog && $(".tz-tip", prog);
+  let segmentGeometry = [];
+  function measureProgress() {
+    segmentGeometry = segs.map(({ parentElement }) => [parentElement.offsetLeft, parentElement.offsetWidth]);
+    paintProg();
+  }
   function paintProg() {
     if (!prog) return;
-    CH.forEach((_, i) => { segs[i].style.width = clamp01((t - chStart[i]) / (chEnd[i] - chStart[i])) * 100 + "%"; });
-    // the knob sits on the segment it belongs to (segments are separated by gaps)
-    const f = CH.findIndex((_, j) => t < chEnd[j]), i = f < 0 ? CH.length - 1 : f;
-    const seg = segs[i].parentNode, r = seg.offsetLeft + seg.offsetWidth * clamp01((t - chStart[i]) / (chEnd[i] - chStart[i]));
-    knob.style.left = r + "px";
-    prog.setAttribute("aria-valuenow", Math.round(t));
-    prog.setAttribute("aria-valuetext", `${CH[cur ? cur.ch : 0]}, step ${cur ? (cur.ch === 6 ? T : cur.k) : 0} of ${T}`);
+    const fraction = (i) => clamp01((t - chStart[i]) / (chEnd[i] - chStart[i]));
+    segs.forEach((bar, i) => { bar.style.transform = `scaleX(${fraction(i)})`; });
+    // The knob stays inside its chapter segment, accounting for the gaps.
+    const chapter = chEnd.findIndex((end) => t < end);
+    const i = chapter < 0 ? CH.length - 1 : chapter;
+    const [left, width] = segmentGeometry[i] || [0, 0];
+    knob.style.transform = `translateX(${left + width * fraction(i)}px)`;
+    setA(prog, "aria-valuenow", Math.round(t));
+    setA(prog, "aria-valuetext", `${CH[cur.ch]}, step ${cur.ch === 6 ? T : cur.k} of ${T}`);
   }
-  function seek(nt) { t = Math.max(0, Math.min(TOTAL, nt)); apply(frameAt(t)); paintProg(); }
+  function seek(nt) {
+    t = Math.max(0, Math.min(TOTAL, nt));
+    apply(frameAt(t));
+    if (playing) preloadStep(cur.k);
+    paintProg();
+  }
   function setPlaying(p) {
     if (p && t >= TOTAL - 0.01) t = 0;
     playing = p;
@@ -519,7 +534,11 @@
   build(narrowNow());
   new ResizeObserver(() => {
     const n = narrowNow();
-    if (n !== G.narrow) { build(n); RM ? apply(stillFrame(+$(".tz-range", ctl).value)) : seek(t); } else if (!RM) paintProg();
+    if (n !== G.narrow) {
+      build(n);
+      if (RM) apply(stillFrame(+$(".tz-range", ctl).value));
+      else seek(t);
+    }
   }).observe(host);
 
   if (RM) {
@@ -535,6 +554,7 @@
     show();
   } else {
     seek(0);
+    new ResizeObserver(measureProgress).observe(prog);
     playBtn.addEventListener("click", () => { started = true; resume = false; setPlaying(!playing); });
     $(".tz-replay", ctl).addEventListener("click", () => { started = true; resume = false; seek(0); setPlaying(true); });
     // scrub: pointer anywhere on the bar; snaps to a chapter start when close to its mark
@@ -596,6 +616,4 @@
   // debug hook for screenshots (read-only peek + seek)
   window.__tz = { total: TOTAL, chapters: CH.map((c, i) => ({ c, t0: chStart[i], t1: chEnd[i] })), seek: (x) => { if (!RM) { setPlaying(false); started = true; seek(x); } }, play: () => !RM && setPlaying(true), groups };
 
-  const capEl = $("#tz-cap");
-  if (capEl) { capEl.innerHTML = copy.teaser.caption; math(capEl); }
 })();

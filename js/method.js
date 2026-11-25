@@ -1,13 +1,10 @@
-// Method module (r3-method). Mount #stepper: the algorithm as printed (left, verbatim without source tags, current
-// lines highlighted, click a line to jump) beside a toy population and its live quality–compute plane, all driven by
-// one trace; fixed height (every snapshot measured). #alg-paper's old <details> copy is hidden; #evo stays empty and
-// hidden; #xo-btn opens the crossover and mutation playground in the shared dialog. Toy rules: see METHOD.md.
+// Interactive NSGA-II walkthrough and crossover/mutation playground.
 (() => {
   "use strict";
   const { P, copy, formatCopy, $, $$, S, H, adapted, RM, mulberry32, math, citeCards, tip, openDialog, onClose } = JC;
 
   // ==================================================================================================== toy engine
-  // ENGINE START (pure; METHOD.md maps every rule to supplement Sec. B)
+  // The toy search follows the rules in supplement Section B.
   const TOY = { P: 6, G: 3, B: 8, Tmin: 4, Tmax: 6, maxTrav: 8, maxRanges: 8, pc: 0.7, pm: 0.3, pT: 0.25, seed: 76 };
   TOY.eps = TOY.B / 2; // epsilon-dominance slack in block calls (paper: B/2)
   const engine = (() => {
@@ -211,7 +208,7 @@
   // a schedule grid: rows = sampling steps (first at top), columns = blocks (block 1 at left), as in supplement Figs. B.3–B.4
   function gridSVG(Sx, { cell = 10, gap = 1, B = Sx[0].length, rowsMax = Sx.length, orig = null, changed = null, cut = null, nums = cell >= 14, label = "" } = {}) {
     const w = B * cell, h = rowsMax * cell;
-    let s = `<svg class="st-grid" viewBox="-1 -1 ${w + 2} ${h + 2}" width="${w + 2}" height="${h + 2}" role="img" aria-label="${label}">`;
+    let s = `<svg class="st-grid" viewBox="-1 -1 ${w + 2} ${h + 2}" width="${w + 2}" height="${h + 2}" ${label ? `role="img" aria-label="${label}"` : 'aria-hidden="true"'}>`;
     Sx.forEach((row, t) => row.forEach((x, b) => {
       const o = orig ? orig(t, b) : null;
       s += `<rect x="${b * cell + gap / 2}" y="${t * cell + gap / 2}" width="${cell - gap}" height="${cell - gap}" rx="${cell > 12 ? 2 : 1}" fill="${fillOf(x, o)}"/>`;
@@ -229,9 +226,6 @@
   // ==================================================================================================== 1. merged stepper
   // the algorithm as printed (verbatim), minus its source tags such as "(Sec. B.4)" and "(Eq. (2))"
   const ALG_HTML = P.floats["alg:jello"].html.replace(/\s*\((?:Sec\.|Secs\.|Eq\.)\s*<a [^>]*>[\s\S]*?<\/a>\)/g, "");
-  // the redundant collapsed copy below the component is retired
-  const algOld = $("#alg-paper");
-  if (algOld) { algOld.innerHTML = ""; const d = algOld.closest("details"); (d || algOld).hidden = true; }
 
   const GA = copy.geneticAlgorithm;
   const STEP_LINES = [[1, 2], [], [3, 4], [5, 6], [7, 8, 9], [9], [10, 11], [12, 13], [14]];
@@ -257,8 +251,11 @@
         <span class="st-count num" aria-hidden="true"></span>
       </div>
       <div class="st-top">
-        <div class="st-now" aria-live="polite"><p class="st-now-h"></p><p class="st-now-t"></p></div>
-        <p class="st-gen num"></p>
+        <div class="st-now" aria-live="polite">
+          <p class="st-now-h"></p>
+          <p class="st-gen num"></p>
+          <p class="st-now-t"></p>
+        </div>
       </div>
       <div class="st-right">
         <div class="st-viz">
@@ -284,7 +281,12 @@
     const range = $(".st-range", root), genEl = $(".st-gen", root), countEl = $(".st-count", root);
     const nowH = $(".st-now-h", root), nowT = $(".st-now-t", root), nowBox = $(".st-now", root), offRow = $("[data-r=off]", root);
     const algBox = $(".st-alg", root), algLines = $$(".alg-lines > li", algBox);
-    algLines.forEach((li, k) => { li.value = k + 1; li.dataset.line = k + 1; li.tabIndex = 0; li.setAttribute("role", "button"); });
+    algLines.forEach((line, index) => {
+      line.dataset.line = index + 1;
+      const button = H("button", { type: "button" });
+      button.append(...line.childNodes);
+      line.append(button);
+    });
     const LINE_OF = (s) => { const u = s.ui; if (u.mut) return [8, 9]; if (s.step === 4) return [7]; if (u.phase === "score") return [12]; if (u.phase === "rank" || u.phase === "next") return [13]; return STEP_LINES[s.step]; };
     // generation ticks under the scrubber
     const ticks = $(".st-ticks", root);
@@ -322,31 +324,32 @@
     const allC = SNAPS.flatMap((s) => Object.values(s.st).map((c) => c.C));
     const dom = { r0: Math.min(...allR), r1: Math.max(...allR), c0: Math.min(...allC), c1: Math.max(...allC) };
     const planeBox = $(".st-plane", root);
-    let PL = null; // {svg, x, y, laneY, dots, links, fr, fr2, W, H}
+    let PL = null;
     const dots = new Map();
     function buildPlane() {
       const W = Math.max(280, Math.round(planeBox.clientWidth)), narrow = W < 380;
       const side = root.querySelector(".st-viz").offsetWidth > W * 1.6; // cards and plane side by side
-      const Hh = Math.round(side ? Math.min(470, Math.max(340, W * 0.98)) : narrow ? 300 : Math.min(400, Math.max(300, W * 0.46)));
-      const m = { l: 40, r: 14, t: 16, b: 74 };
+      const axisY = Math.round(side ? Math.min(470, Math.max(340, W * 0.98)) : narrow ? 300 : Math.min(400, Math.max(300, W * 0.46))) - 74;
+      const m = { l: 40, r: 14, t: 16 };
+      const queueTop = axisY + 50, queueHeight = 60, laneY = queueTop + 40;
+      const Hh = queueTop + queueHeight + 1;
       planeBox.innerHTML = ""; dots.clear();
-      const svg = S("svg", { viewBox: `0 0 ${W} ${Hh}`, width: W, height: Hh, role: "img", "aria-label": "Example reward versus block calls" }, planeBox);
+      const svg = S("svg", { viewBox: `0 0 ${W} ${Hh}`, width: W, height: Hh, role: "img", "aria-label": "Example reward versus block calls, with the evaluation queue below" }, planeBox);
       const cpad = 3, rpad = (dom.r1 - dom.r0) * 0.08;
       const x = (c) => m.l + 8 + ((c - (dom.c0 - cpad)) / (dom.c1 + cpad - (dom.c0 - cpad))) * (W - m.l - m.r - 16);
-      const y = (r) => Hh - m.b - ((r - (dom.r0 - rpad)) / (dom.r1 + rpad - (dom.r0 - rpad))) * (Hh - m.t - m.b);
+      const y = (r) => axisY - ((r - (dom.r0 - rpad)) / (dom.r1 + rpad - (dom.r0 - rpad))) * (axisY - m.t);
       const ax = S("g", { class: "st-axis" }, svg);
       const step = dom.c1 - dom.c0 > 40 ? 10 : 5;
       for (let c = Math.ceil((dom.c0 - cpad) / step) * step; c <= dom.c1 + cpad; c += step) {
-        S("line", { x1: x(c), x2: x(c), y1: m.t, y2: Hh - m.b, class: "st-gl" }, ax);
-        S("text", { x: x(c), y: Hh - m.b + 16, "text-anchor": "middle", class: "st-tick" }, ax).textContent = c;
+        S("line", { x1: x(c), x2: x(c), y1: m.t, y2: axisY, class: "st-gl" }, ax);
+        S("text", { x: x(c), y: axisY + 16, "text-anchor": "middle", class: "st-tick" }, ax).textContent = c;
       }
-      S("line", { x1: m.l, x2: W - m.r, y1: Hh - m.b, y2: Hh - m.b, class: "st-al" }, ax);
-      S("line", { x1: m.l, x2: m.l, y1: m.t, y2: Hh - m.b, class: "st-al" }, ax);
-      S("text", { class: "st-alabel", x: W - m.r, y: Hh - m.b + 32, "text-anchor": "end" }, ax).textContent = "block calls";
-      S("text", { class: "st-alabel", transform: `translate(${m.l - 12},${(Hh - m.b + m.t) / 2}) rotate(-90)`, "text-anchor": "middle" }, ax).textContent = "reward";
-      const laneY = Hh - 16;
-      S("line", { x1: m.l, x2: W - m.r, y1: laneY, y2: laneY, class: "st-lane" }, ax);
-      S("text", { x: m.l, y: laneY - 14, class: "st-tick" }, ax).textContent = "Evaluation queue";
+      S("line", { x1: m.l, x2: W - m.r, y1: axisY, y2: axisY, class: "st-al" }, ax);
+      S("line", { x1: m.l, x2: m.l, y1: m.t, y2: axisY, class: "st-al" }, ax);
+      S("text", { class: "st-alabel", x: W - m.r, y: axisY + 32, "text-anchor": "end" }, ax).textContent = "block calls";
+      S("text", { class: "st-alabel", transform: `translate(${m.l - 12},${(axisY + m.t) / 2}) rotate(-90)`, "text-anchor": "middle" }, ax).textContent = "reward";
+      S("rect", { x: 1, y: queueTop, width: W - 2, height: queueHeight, rx: 6, class: "st-queue-box" }, svg);
+      S("text", { x: 12, y: queueTop + 17, class: "st-alabel st-queue-label" }, svg).textContent = "Evaluation queue";
       const fr2 = S("path", { class: "st-front2" }, svg), fr = S("path", { class: "st-front" }, svg);
       const frl = S("g", { class: "st-frl" }, svg);
       const dg = S("g", {}, svg);
@@ -364,7 +367,10 @@
       return g;
     }
     const dotTip = (c) => `<b>#${c.id}</b><br>${c.C} block calls (${c.S.length} steps)${c.R == null ? "" : `<br>reward ${c.R.toFixed(2)}`}<br>adapter trained in ${c.n} round${c.n === 1 ? "" : "s"}${c.from ? `<br>adapter copied from #${c.from}` : ""}`;
-    const stair = (list) => { const p = list.slice().sort((a, b) => a.C - b.C); return p.map((c, k) => (k ? `H${PL.x(c.C)} V${PL.y(c.R)}` : `M${PL.x(c.C)},${PL.y(c.R)}`)).join(" "); };
+    function frontierPath(candidates) {
+      return candidates.slice().sort((a, b) => a.C - b.C)
+        .map((candidate, index) => `${index ? "L" : "M"}${PL.x(candidate.C)},${PL.y(candidate.R)}`).join(" ");
+    }
     function hl(id, on) {
       const c = cards.get(id), d = dots.get(id);
       c && c.classList.toggle("hl", on); d && d.classList.toggle("hl", on);
@@ -438,13 +444,18 @@
 
     // ------------------------------------------------------------ render one snapshot
     let i = 0, timer = null;
+    function generationLabel(snapshot) {
+      if (snapshot.step <= 1) return GA.startingPopulation;
+      if (snapshot.step === 8) return `Finished after ${TOY.G} generations`;
+      return `Generation ${snapshot.gen} of ${TOY.G}`;
+    }
     function render(animate = true) {
       const s = SNAPS[i], u = s.ui;
       root.classList.toggle("st-still", !animate || RM);
       range.value = i;
       range.style.setProperty("--p", `${(i / (SNAPS.length - 1)) * 100}%`);
       countEl.textContent = `${i + 1} / ${SNAPS.length}`;
-      genEl.innerHTML = s.step <= 1 ? adapted(GA.startingPopulation) : s.step === 8 ? adapted(`Finished after ${TOY.G} generations`) : adapted(`Generation ${s.gen} of ${TOY.G}`);
+      genEl.innerHTML = adapted(generationLabel(s));
       root.dataset.step = s.step;
       const lines = LINE_OF(s);
       algLines.forEach((li) => { const on = lines.includes(+li.dataset.line); li.classList.toggle("st-cur", on); li.setAttribute("aria-current", on ? "step" : "false"); });
@@ -490,15 +501,14 @@
       });
       // fronts
       const scored = (list) => list.map((id) => s.st[id]).filter((c) => c && c.R != null);
-      PL.fr.setAttribute("d", s.front.length ? stair(scored(s.front)) : "");
-      PL.fr2.setAttribute("d", u.phase === "rank" && u.fronts[1] ? stair(scored(u.fronts[1])) : "");
+      PL.fr.setAttribute("d", frontierPath(scored(s.front)));
+      PL.fr2.setAttribute("d", u.phase === "rank" && u.fronts[1] ? frontierPath(scored(u.fronts[1])) : "");
       PL.frl.innerHTML = "";
       if (u.phase === "rank") u.fronts.slice(0, 2).forEach((f, k) => {
         const c = scored(f).sort((p, q) => p.C - q.C)[0]; if (!c) return;
         S("text", { class: "st-frlt", x: PL.x(c.C), y: k ? PL.y(c.R) + 30 : PL.y(c.R) - 20, "text-anchor": "middle" }, PL.frl).textContent = `front ${k + 1}`;
       });
       // bench
-      benchCell = Math.max(7, Math.min(12, Math.floor((bench.parentElement.clientWidth - 28 - 96) / (4 * TOY.B))));
       const b = benchHTML(s);
       nowT.innerHTML = b.note ? adapted(b.note) : "";
       bench.innerHTML = b.html || "";
@@ -527,39 +537,57 @@
       const order = [(s, m) => m > i && s.gen === cur.gen, (s) => s.gen === cur.gen, (s, m) => m > i, () => true];
       for (const f of order) { const n = SNAPS.findIndex((s, m) => hit(s) && f(s, m)); if (n >= 0) return go(n); }
     }
-    algBox.addEventListener("keydown", (e) => { const li = e.target.closest("li[data-line]"); if (li && (e.key === "Enter" || e.key === " ")) { e.preventDefault(); stop(); jumpTo(+li.dataset.line); } });
     root.addEventListener("keydown", (e) => {
       if (e.target.tagName === "INPUT") return;
       if (e.key === "ArrowRight") { e.preventDefault(); stop(); go(i + 1); }
       if (e.key === "ArrowLeft") { e.preventDefault(); stop(); go(i - 1); }
     });
-    // fixed size: render every snapshot once, then lock the boxes whose content varies at their tallest
-    function lockHeights() {
-      const boxes = [nowBox, genEl], keep = i;
-      boxes.forEach((b) => (b.style.minHeight = ""));
-      if (matchMedia("(max-width: 860px)").matches) { render(false); return; }
-      const mx = boxes.map(() => 0);
-      for (let k = 0; k < SNAPS.length; k++) { i = k; render(false); boxes.forEach((b, j) => (mx[j] = Math.max(mx[j], b.getBoundingClientRect().height))); }
-      boxes.forEach((b, j) => (b.style.minHeight = Math.ceil(mx[j]) + "px"));
-      i = keep; render(false);
+    function layout() {
+      benchCell = Math.max(7, Math.min(12, Math.floor((bench.parentElement.clientWidth - 124) / (4 * TOY.B))));
+      buildPlane();
+      render(false);
+      lockSummaryHeight();
     }
-    buildPlane();
-    go(0, false);
-    math(algBox); citeCards(algBox);
-    lockHeights();
-    if (document.fonts && document.fonts.ready) document.fonts.ready.then(() => { buildPlane(); lockHeights(); });
-    let lastW = root.clientWidth, rt = 0;
-    addEventListener("resize", () => { clearTimeout(rt); rt = setTimeout(() => { if (Math.abs(root.clientWidth - lastW) < 4) return; lastW = root.clientWidth; buildPlane(); lockHeights(); }, 120); });
+
+    // Measure all distinct summaries in one layout pass.
+    const summaries = [...new Set(SNAPS.map((snapshot) => {
+      const note = benchHTML(snapshot).note;
+      return `<div class="st-now">
+        <p class="st-now-h">${adapted(GA.stepTitles[snapshot.step])}</p>
+        <p class="st-gen num">${adapted(generationLabel(snapshot))}</p>
+        <p class="st-now-t">${adapted(note)}</p>
+      </div>`;
+    }))].join("");
+    function lockSummaryHeight() {
+      nowBox.style.minHeight = "";
+      if (matchMedia("(max-width: 860px)").matches) return;
+      const width = nowBox.clientWidth;
+      const measure = H("div", {
+        "aria-hidden": "true",
+        style: `position:absolute;visibility:hidden;width:${width}px`,
+      }, summaries, nowBox);
+      nowBox.style.minHeight = Math.ceil(Math.max(...Array.from(measure.children, (child) => child.getBoundingClientRect().height))) + "px";
+      measure.remove();
+    }
+
+    // Width affects the diagram sizes and the number of lines in the summary.
+    math(algBox);
+    citeCards(algBox);
+    layout();
+    if (document.fonts?.status === "loading") document.fonts.ready.then(lockSummaryHeight);
+    let lastW = root.getBoundingClientRect().width, rt = 0;
+    new ResizeObserver(([entry]) => {
+      const width = entry.borderBoxSize[0].inlineSize;
+      if (Math.abs(width - lastW) < 4) return;
+      lastW = width;
+      clearTimeout(rt);
+      rt = setTimeout(layout, 120);
+    }).observe(root);
     window.__stGo = (n) => { stop(); go(n, false); };
     window.__stLen = SNAPS.length;
   })();
 
-  // ==================================================================================================== 2. #evo
-  // The separate search toy is merged into #stepper (same trace drives the cards and the plane).
-  const evo = $("#evo");
-  if (evo) { evo.innerHTML = ""; evo.hidden = true; }
-
-  // ==================================================================================================== 3. playground
+  // Crossover and mutation playground.
   const OPS = [
     { op: "add", label: "add range", tip: "Add: at one sampling step, start looping a new contiguous range of blocks (here once, so its blocks run twice). It may not overlap a range that is already there." },
     { op: "remove", label: "remove range", tip: "Remove: delete one looped range at one step. Its blocks go back to a single pass." },
@@ -570,20 +598,27 @@
     { op: "reset", label: "reset", tip: "Reset: undo all edits to child 1." },
   ];
   const xoBtn = $("#xo-btn");
-  if (xoBtn) xoBtn.addEventListener("click", () => {
-    const body = openDialog("Crossover and mutation", "wide");
+  xoBtn.parentElement.hidden = false;
+  xoBtn.addEventListener("click", () => {
+    const body = openDialog("Crossover and mutation", "crossover");
     body.innerHTML = `<div class="xo">
-      <p class="xo-illus">Parent a has 6 sampling steps, parent b has 5. Choose the common step grid, pick where to cut the flattened schedule, then mutate child 1.</p>
-      <div class="xo-ctl">
-        <div class="xo-grid-pick"><span class="xo-l">Common step grid</span><span class="xo-seg"></span></div>
-        <div class="xo-cut"><label for="xo-cut" class="xo-l">Cut</label><input type="range" id="xo-cut" min="1" max="71" value="27"><span class="xo-cutv num"></span></div>
+      <div class="xo-main" role="region" aria-label="Crossover schedules" tabindex="0">
+        <p class="xo-illus">Parent a has 6 sampling steps, parent b has 5. Choose the common step grid, pick where to cut the flattened schedule, then mutate child 1.</p>
+        <div class="xo-ctl">
+          <div class="xo-grid-pick"><span class="xo-l">Common step grid</span><span class="xo-seg"></span></div>
+          <div class="xo-cut"><label for="xo-cut" class="xo-l">Cut</label><input type="range" id="xo-cut" min="1" max="71" value="27"><span class="xo-cutv num"></span></div>
+        </div>
+        <div class="xo-genomes"></div>
       </div>
-      <div class="xo-genomes"></div>
-      <div class="xo-ops" role="group" aria-label="Mutate child 1"><span class="xo-l">Mutate child 1</span>
-        ${OPS.map((o) => `<button class="btn btn-small" type="button" data-op="${o.op}" aria-describedby="xo-d-${o.op}">${o.label}</button><span class="sr" id="xo-d-${o.op}">${o.tip}</span>`).join("")}
-        <div class="xo-pop" role="tooltip" hidden></div>
+      <div class="xo-footer">
+        <div class="xo-ops" role="group" aria-label="Mutate child 1"><span class="xo-l">Mutate child 1</span>
+          ${OPS.map((o) => `<button class="btn btn-small" type="button" data-op="${o.op}" aria-describedby="xo-d-${o.op}">${o.label}</button>`).join("")}
+        </div>
+        <div class="xo-help">
+          ${OPS.map((o) => `<p class="xo-pop" id="xo-d-${o.op}" role="tooltip">${o.tip}</p>`).join("")}
+        </div>
+        <p class="xo-read" aria-live="polite"></p>
       </div>
-      <p class="xo-read" aria-live="polite"></p>
     </div>`;
     xoPlay($(".xo", body));
   });
@@ -619,7 +654,7 @@
       child1 = { L: kids[0].L.map((r) => r.slice()), O: kids[0].O.map((r) => r.slice()) };
       changed = new Set();
     };
-    const cellPx = () => (root.clientWidth < 620 ? 13 : 18);
+    const cellPx = () => (host.clientWidth < 620 ? 13 : 18);
     function card(L, O, title, { cut = null, ch = null, note = "" } = {}) {
       const cell = cellPx();
       const svg = gridSVG(L, { cell, orig: O ? (t, b) => O[t][b] : null, changed: ch, cut, nums: true, label: `${title.replace(/<[^>]+>/g, "")}: ${cost(L)} block calls` });
@@ -636,24 +671,26 @@
         `<div class="xo-arrow" aria-hidden="true"><svg viewBox="0 0 40 16"><path d="M2 8h32 M28 3l6 5-6 5"/></svg></div>` +
         card(child1.L, child1.O, "child 1: a’s start, b’s end", { cut: same ? cut : null, ch: changed }) +
         card(kids[1].L, kids[1].O, "child 2: b’s start, a’s end", { cut });
-      $$(".xo-g rect", host).forEach(() => {});
     }
     // hover/focus explanation per operator
-    const pop = $(".xo-pop", root), opsBox = $(".xo-ops", root);
-    const showPop = (b) => {
-      const o = OPS.find((x) => x.op === b.dataset.op); pop.textContent = o.tip; pop.hidden = false;
-      const br = b.getBoundingClientRect(), cr = opsBox.getBoundingClientRect(), w = pop.offsetWidth;
-      pop.style.left = Math.max(0, Math.min(cr.width - w, br.left - cr.left + br.width / 2 - w / 2)) + "px";
-      pop.style.top = br.bottom - cr.top + 8 + "px";
-    };
-    const hidePop = () => { if (!opsBox.contains(document.activeElement) || !document.activeElement.dataset.op) pop.hidden = true; };
+    const opsBox = $(".xo-ops", root);
+    let activeHelp = null;
+    function showHelp(button) {
+      activeHelp?.classList.remove("open");
+      activeHelp = button && $("#" + button.getAttribute("aria-describedby"), root);
+      activeHelp?.classList.add("open");
+    }
     $$(".xo-ops button", root).forEach((b) => {
-      b.addEventListener("pointerenter", () => showPop(b));
-      b.addEventListener("pointerleave", () => { const f = document.activeElement; if (f && f.dataset && f.dataset.op && opsBox.contains(f)) showPop(f); else pop.hidden = true; });
-      b.addEventListener("focus", () => showPop(b));
-      b.addEventListener("blur", () => setTimeout(hidePop, 0));
+      b.addEventListener("pointerenter", () => showHelp(b));
+      b.addEventListener("pointerleave", () => showHelp($("button:focus", opsBox)));
+      b.addEventListener("focus", () => showHelp(b));
+      b.addEventListener("blur", () => showHelp($("button:hover", opsBox)));
     });
-    root.addEventListener("keydown", (e) => { if (e.key === "Escape" && !pop.hidden) { pop.hidden = true; e.stopPropagation(); e.preventDefault(); } });
+    root.addEventListener("keydown", (e) => {
+      if (e.key !== "Escape" || !activeHelp) return;
+      showHelp(null);
+      e.preventDefault();
+    });
 
     const pickRange = () => { const all = []; child1.L.forEach((row, t) => rangesOf(row).forEach((r) => all.push({ t, ...r }))); return all.length ? all[Math.floor(rng() * all.length)] : null; };
     const mark = (t, s, e) => { for (let b = s; b <= e; b++) changed.add(t * B + b); };

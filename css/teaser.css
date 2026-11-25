@@ -1,4 +1,4 @@
-/* teaser module, owned by the r3-teaser agent. Loaded after style.css. Everything is scoped to #tz / #tz-cap. */
+/* Forward-pass teaser. */
 #tz { --tz-ink: var(--ink, #17252d); --tz-slate: var(--slate, #6a7479); --tz-block: var(--block, #dae0e3); --tz-block-2: var(--block-2, #c3ccd0);
   --tz-green: var(--green, #00a86b); --tz-green-ink: var(--green-ink, #007a4e); --tz-green-2: #5cc69a; --tz-green-3: #006b44;
   --tz-violet: var(--violet, #7c3aed); --tz-violet-tint: var(--violet-tint, #efe8fd); --tz-wire: #9aa5ab;
@@ -8,6 +8,10 @@
 
 /* ---------------------------------------------------------------- figure */
 #tz .tz-stage { position: relative; width: 100%; aspect-ratio: 640 / 532; }
+@container (width < 470px) {
+  #tz .tz-stage { aspect-ratio: 400 / 600; }
+}
+#tz .tz-stage noscript img { width: min(100%, 384px); border-radius: 6px; }
 #tz .tz-svg { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; display: block; }
 #tz .tz-ph { fill: #cfd6da; }
 #tz .tz-frame { fill: none; stroke: rgba(23, 37, 45, .18); stroke-width: 1; }
@@ -54,11 +58,32 @@
 #tz .tz-l-cmpL, #tz .tz-l-cmpR { font-size: 15px; font-weight: 600; color: var(--tz-slate); }
 #tz .tz-ours { color: var(--tz-green-ink); }
 
-/* ---------------------------------------------------------------- subtitle */
-#tz .tz-sub { margin: 12px auto 0; max-width: 44rem; min-height: 4.5em; text-align: center; font-family: var(--sans); font-size: clamp(15px, 2.6cqi, 16.5px); line-height: 1.5; color: var(--tz-ink); text-wrap: balance; }
+/* Keep the narration close to the animation as it changes length. */
+#tz .tz-sub {
+  display: grid; align-content: end; min-height: 2lh; max-width: 44rem;
+  margin: 0 auto 6px; text-align: center; font-size: clamp(15px, 2.6cqi, 16.5px);
+  line-height: 1.5; text-wrap: balance;
+}
+@container (width < 470px) {
+  #tz .tz-sub { font-size: 15.5px; min-height: 3lh; }
+}
+@media (prefers-reduced-motion: reduce) {
+  @container (width < 550px) {
+    #tz .tz-sub { min-height: 3lh; }
+  }
+  @container (width < 410px) {
+    #tz .tz-sub { min-height: 4lh; }
+  }
+  @container (width < 310px) {
+    #tz .tz-sub { min-height: 5lh; }
+  }
+}
 
 /* ---------------------------------------------------------------- controls */
-#tz .tz-ctl { margin: 10px 0 0; }
+#tz .tz-ctl { min-height: 63px; margin: 10px 0 0; }
+@media (prefers-reduced-motion: reduce) {
+  #tz .tz-ctl { min-height: 55px; }
+}
 #tz .tz-row { display: flex; align-items: center; gap: 12px; }
 #tz .tz-btn { flex: none; width: 38px; height: 38px; border-radius: 50%; border: 1px solid var(--tz-ink); background: var(--paper, #fff); display: grid; place-items: center; cursor: pointer; padding: 0; color: var(--tz-ink); }
 #tz .tz-btn:hover { background: var(--tz-ink); color: #fff; }
@@ -69,9 +94,9 @@
 #tz .tz-prog { position: relative; flex: 1; height: 28px; display: flex; align-items: center; gap: 3px; cursor: pointer; touch-action: none; border-radius: 4px; }
 #tz .tz-prog:focus-visible { outline: 2px solid var(--tz-green-ink); outline-offset: 2px; }
 #tz .tz-seg { position: relative; height: 5px; flex-basis: 0; background: var(--tz-block); border-radius: 1px; overflow: hidden; transition: height 120ms; }
-#tz .tz-seg i { position: absolute; left: 0; top: 0; bottom: 0; width: 0; background: var(--tz-ink); }
+#tz .tz-seg i { position: absolute; inset: 0; transform: scaleX(0); transform-origin: left; background: var(--tz-ink); }
 #tz .tz-prog:hover .tz-seg, #tz .tz-prog.drag .tz-seg { height: 8px; }
-#tz .tz-knob { position: absolute; top: 50%; width: 14px; height: 14px; margin: -7px 0 0 -7px; border-radius: 50%; background: var(--tz-ink); border: 2px solid #fff; box-shadow: 0 0 0 1px var(--tz-ink); pointer-events: none; }
+#tz .tz-knob { position: absolute; top: 50%; left: 0; width: 14px; height: 14px; margin: -7px 0 0 -7px; border-radius: 50%; background: var(--tz-ink); border: 2px solid #fff; box-shadow: 0 0 0 1px var(--tz-ink); pointer-events: none; }
 #tz .tz-tip { position: absolute; bottom: 30px; transform: translateX(-50%); background: var(--tz-ink); color: #fff; font-size: 12.5px; padding: 3px 8px; border-radius: 4px; white-space: nowrap; pointer-events: none; }
 #tz .tz-meta { display: flex; justify-content: space-between; gap: 12px; margin: 2px 0 0 50px; padding-right: 44px; font-size: 14px; color: var(--tz-slate); }
 #tz .tz-step { color: var(--tz-ink); font-weight: 500; }
@@ -95,6 +120,5 @@
 #tz.tz-narrow .tz-lbl { font-size: 12.5px; max-width: 9rem; }
 #tz.tz-narrow .tz-l-chip { max-width: 16rem; }
 #tz.tz-narrow .tz-l-cmpL, #tz.tz-narrow .tz-l-cmpR { font-size: 14px; }
-#tz.tz-narrow .tz-sub { font-size: 15.5px; }
 #tz.tz-narrow .tz-row { gap: 8px; }
 #tz.tz-narrow .tz-meta { margin-left: 46px; padding-right: 40px; font-size: 13px; }
