@@ -274,6 +274,7 @@
     $("#h-sched").innerHTML = copy.schedules.heading;
     $("#x-pattern").innerHTML = copy.schedules.introduction;
   }
+  $$("#method, #schedules").forEach((section) => whenNear(section, () => math(section)));
 
   JC.rail();
 })();
