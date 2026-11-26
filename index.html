@@ -41,12 +41,9 @@
 <link rel="preload" href="assets/fonts/literata.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="preload" href="assets/fonts/instrument-sans.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="preload" href="assets/fonts/literata-italic.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.css" integrity="sha384-nB0miv6/jRmo5UMMR1wu3Gz6NLsoTkbqJghGIsx//Rlm+ZU03BU6SQNC66uf4l5+" crossorigin="anonymous">
 <link rel="stylesheet" href="css/fonts.css">
 <link rel="stylesheet" href="style.css">
 <link rel="stylesheet" href="css/teaser.css">
-<link rel="stylesheet" href="css/method.css">
-<link rel="stylesheet" href="css/schedules.css">
 <noscript>
 <style>
 @media (width < 90rem) {
@@ -122,7 +119,7 @@
             <div class="tz-ctl"></div>
           </div>
         </div>
-        <figcaption id="tz-cap" data-copy="teaser.caption"><strong>JELLO learns to loop PixelUMM’s DiT blocks.</strong> At each denoising step, JELLO repeats the forward pass of a DiT block <span class="c-jello"><span class="m">\times N</span> times</span> based on a learned schedule. Each of PixelUMM’s 36 <span class="c-muted">pretrained DiT block weights</span> is merged with a <span class="c-adapter">lightweight adapter</span> learned by JELLO alongside the loop schedule.<!-- /copy --></figcaption>
+        <figcaption id="tz-cap" data-copy="teaser.caption"><strong>JELLO learns to loop PixelUMM’s DiT blocks.</strong> At each denoising step, JELLO repeats the forward pass of a DiT block <span class="c-jello">× <i>N</i> times</span> based on a learned schedule. Each of PixelUMM’s 36 <span class="c-muted">pretrained DiT block weights</span> is merged with a <span class="c-adapter">lightweight adapter</span> learned by JELLO alongside the loop schedule.<!-- /copy --></figcaption>
       </figure>
     </section>
   </div>
@@ -130,7 +127,7 @@
   <!-- qualitative pairs, laid out as round-1 01 does its gallery -->
   <section class="part" id="qualitative">
     <h2 class="column" id="h-qual" data-copy="samples.heading">Qualitative results by backbone<!-- /copy --></h2>
-    <div class="q4-tabs-wrap"><div class="seg-ctl q4-tabs" role="group" aria-label="Backbone" id="q4-tabs"></div></div>
+    <div class="q4-tabs-wrap"><div id="q4-tabs"></div></div>
     <div class="q4-grid" id="q4-grid"></div>
     <p class="column q4-cap" id="q4-cap" data-copy="samples.caption">Each two-image pair shares a prompt and seed. Each column compares a no-loop baseline with its JELLO-adapted counterpart. JELLO improves structural coherence, reducing extra faces and malformed objects, while enhancing color vibrancy, lighting, and fine detail. For example, JELLO reduces grain in PixelUMM + EAM and removes extra faces in Scale-RAE + EAM and RAEv2 + EAM. In MiniT2I and RAEv2, JELLO improves composition significantly, and demonstrates reduced blurring throughout. Top-left corner denotes DiT block calls per image (summed over <span class="m">n{=}4</span> particles for PSP).<!-- /copy --></p>
   </section>
@@ -168,7 +165,7 @@
 
     <div class="wide sec-sub" id="gallery">
       <h3 class="column" id="h-gal" data-copy="results.galleryHeading">Qualitative samples over uncurated prompts, with zoomed in details<!-- /copy --></h3>
-      <div class="column lede-block" id="x-gal" data-copy-paragraphs="results.galleryIntroduction"><p>Every method on the same 24 uncurated prompts with the same seed in every column. Hover an image to compare the same zoomed-in region across columns.</p><!-- /copy --></div>
+      <div class="column lede-block" id="x-gal" data-copy-paragraphs="results.galleryIntroduction"><p>Every method on the same 24 uncurated prompts with the same seed in every column. Hover or tap an image to compare the same zoomed-in region across columns.</p><!-- /copy --></div>
       <div id="gal"></div>
     </div>
 
@@ -222,12 +219,12 @@
 <div class="tip" id="tip" role="tooltip" hidden></div>
 <div class="gcard" id="gcard" role="tooltip"></div>
 
-<script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.js" integrity="sha384-7zkQWkzuo3B5mTepMUcHkMB5jZaolc2xDwL6VFqjFALcbeS9Ggm/Yr2r3Dy4lfFg" crossorigin="anonymous"></script>
 <script defer src="shared/paper.js"></script>
 <script defer src="shared/data.js"></script>
 <script defer src="shared/supp.js"></script>
 <script defer src="shared/paper-kit.js"></script>
-<!-- Page text lives in content/*.md; js/copy.js loads it, then runs these scripts in order. -->
-<script defer src="js/copy.js" data-scripts="js/common.js js/teaser.js js/results.js js/media.js"></script>
+<!-- Page text is generated from content/*.md. Use ?edit=1 for live Markdown previews. -->
+<script defer src="content/copy-data.js"></script>
+<script defer src="js/copy.js" data-scripts="js/common.js js/media.js"></script>
 </body>
 </html>

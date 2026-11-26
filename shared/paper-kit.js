@@ -12,8 +12,33 @@
 
   const asset = (p) => (p && !/^(https?:|data:|\/)/.test(p) ? SITE + p : p);
 
-  function math(root = document) {
-    if (!window.katex) return;
+  function loadAsset(tag, attrs) {
+    return new Promise((resolve, reject) => {
+      const element = Object.assign(document.createElement(tag), attrs);
+      element.onload = resolve;
+      element.onerror = () => reject(new Error(`Could not load ${element.src || element.href}`));
+      document.head.append(element);
+    });
+  }
+  const loadScript = (src, attrs) => loadAsset("script", { ...attrs, src });
+  const loadStyle = (href, attrs) => loadAsset("link", { ...attrs, href, rel: "stylesheet" });
+
+  const katexBase = "https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/";
+  let mathReady;
+  async function math(root = document) {
+    if (!root.querySelector("span.m:not([data-done]), .m-display:not([data-done])")) return;
+    const crossOrigin = "anonymous";
+    mathReady ??= Promise.all([
+      loadStyle(katexBase + "katex.min.css", {
+        crossOrigin,
+        integrity: "sha384-nB0miv6/jRmo5UMMR1wu3Gz6NLsoTkbqJghGIsx//Rlm+ZU03BU6SQNC66uf4l5+",
+      }),
+      window.katex || loadScript(katexBase + "katex.min.js", {
+        crossOrigin,
+        integrity: "sha384-7zkQWkzuo3B5mTepMUcHkMB5jZaolc2xDwL6VFqjFALcbeS9Ggm/Yr2r3Dy4lfFg",
+      }),
+    ]).then(() => true, () => false);
+    if (!await mathReady || !root.isConnected) return;
     root.querySelectorAll("span.m:not([data-done])").forEach((el) => {
       try { katex.render(el.textContent, el, { throwOnError: false }); } catch {}
       el.dataset.done = "1";
@@ -76,5 +101,5 @@
   // Track website copy that is adapted from the paper or written for the site.
   const adapted = (html) => `<span class="adapted">${html}</span>`;
 
-  window.JelloKit = { P, D, asset, math, blocksHTML, sectionHTML, floatHTML, floatLabel, referencesHTML, citeTitles, adapted, refByKey };
+  window.JelloKit = { P, D, asset, math, loadScript, loadStyle, blocksHTML, sectionHTML, floatHTML, floatLabel, referencesHTML, citeTitles, adapted, refByKey };
 })();

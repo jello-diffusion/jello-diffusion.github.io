@@ -1,7 +1,7 @@
 // Abstract glossary, Fig. 2a samples beside it, gallery with detail panel, synced real videos, BibTeX footer,
 // section headings and verbatim excerpts, rail.
 (() => {
-  const { P, D, SUPP, copy, $, $$, H, asset, full, adapted, RM, findSec, math, citeCards, bindCards, seg, tabs, openViewer, esc, plain, bbSort, whenNear } = JC;
+  const { P, D, SUPP, copy, $, $$, H, asset, full, adapted, RM, findSec, math, citeCards, bindCards, seg, tabs, openViewer, esc, plain, bbSort, whenNear, touchClick } = JC;
 
   bindCards($(".authors"), "a[href]", (link) =>
     `<span class="gc-h" aria-hidden="true">${esc(link.textContent)}</span>${esc(link.hostname)}`
@@ -12,7 +12,7 @@
     // hover cards: content/01-home.md, "## glossary"
     const GLOSS = Object.entries(copy.home.glossary).map(([term, g]) => ({ term, match: g.appearsAs, def: g.text }));
     const el = $("#abs");
-    el.innerHTML = JC.paras(copy.home.overview);
+    if (window.JELLO_LIVE_COPY) el.innerHTML = JC.paras(copy.home.overview);
     GLOSS.forEach(({ match }, index) => {
       const walker = document.createTreeWalker(el, NodeFilter.SHOW_TEXT);
       while (walker.nextNode()) {
@@ -42,7 +42,7 @@
 
   // ================================================================== qualitative pairs (paper Fig. 4), round-1 01 gallery format:
   // backbone switch, three columns (sampler), no-loop image above the JELLO image, block-call badge top left.
-  (function qualitative() {
+  whenNear($("#qualitative"), () => {
     const Q = bbSort(D.qualitative, (q) => q.backbone);
     $("#h-qual").innerHTML = copy.samples.heading;
     const cap = $("#q4-cap");
@@ -67,10 +67,10 @@
     }
     seg($("#q4-tabs"), Q.map((q, i) => ({ value: i, label: esc(q.backbone) })), 0, show, "Backbone");
     show(0);
-  })();
+  });
 
   // ================================================================== gallery: arms side by side + synced detail panel
-  (function gallery() {
+  whenNear($("#gallery"), () => {
     const G = SUPP.gallery;
     const nnn = (i) => String(i).padStart(3, "0");
     const SOURCES = {
@@ -88,11 +88,12 @@
     };
     const st = { src: "supp", set: 0, item: 0, pc: [0.5, 0.45], Z: 3 };
     const host = $("#gal");
+    const touchPrimary = matchMedia("(hover: none)");
     host.innerHTML = `<div class="gal-tabs"></div>
       <div class="gal-picks" role="group" aria-label="Prompt"></div>
       <p class="gal-prompt"></p>
       <div class="gal-row"></div>
-      <div class="gal-z"></div>
+      <div class="gal-actions"><div class="gal-z"></div><button type="button" class="btn btn-small gal-open">Open full size</button></div>
       <div class="gal-detail" aria-hidden="true"></div>`;
     seg($(".gal-z", host), [2, 3, 4].map((z) => ({ value: z, label: `×${z}` })), st.Z, (v) => { st.Z = v; detail(); }, "Detail magnification");
     const row = $(".gal-row", host), det = $(".gal-detail", host), picks = $(".gal-picks", host);
@@ -108,36 +109,61 @@
       show();
     }
     picks.addEventListener("click", (e) => { const b = e.target.closest("button"); if (!b) return; st.item = +b.dataset.i; $$("button", picks).forEach((x) => x.setAttribute("aria-pressed", x === b)); show(); });
-    let loadDetails = false;
+    const cropObserver = new IntersectionObserver((entries) => {
+      for (const entry of entries) {
+        if (!entry.isIntersecting) continue;
+        const crop = entry.target;
+        crop.style.backgroundImage = `url("${crop.dataset.src}")`;
+        cropObserver.unobserve(crop);
+      }
+    }, { rootMargin: "240px 0px" });
     function show() {
       const set = SOURCES[st.src].sets[st.set], it = set.items[st.item];
       $(".gal-prompt", host).innerHTML = it.prompt ? `“${esc(it.prompt)}”${it.seed != null ? ` <span class="seed">seed ${it.seed}</span>` : ""}` : "";
       row.style.setProperty("--n", it.imgs.length);
       det.style.setProperty("--n", it.imgs.length);
-      row.innerHTML = it.imgs.map((m, k) => `<figure class="gi${m.ours ? " ours" : ""}"><button type="button" class="gi-img" data-k="${k}" aria-label="Open ${esc(m.label)} at full resolution"><img src="${asset(m.src)}" alt="${esc(m.label)}" width="512" height="512" loading="lazy" decoding="async"><span class="box"></span></button><figcaption><b>${m.label}</b><span>${m.sub || ""}</span></figcaption></figure>`).join("");
+      row.innerHTML = it.imgs.map((m, k) => `<figure class="gi${m.ours ? " ours" : ""}"><button type="button" class="gi-img" data-k="${k}" aria-label="${touchPrimary.matches ? `Compare crop for ${esc(m.label)}` : `Open ${esc(m.label)} at full resolution`}"><img src="${asset(m.src)}" alt="${esc(m.label)}" width="512" height="512" loading="lazy" decoding="async"><span class="box"></span></button><figcaption><b>${m.label}</b><span>${m.sub || ""}</span></figcaption></figure>`).join("");
+      cropObserver.disconnect();
       det.innerHTML = it.imgs.map((m) => `<div class="gd${m.ours ? " ours" : ""}" data-src="${asset(m.full)}"><span>${m.label}</span></div>`).join("");
+      $$(".gd", det).forEach((crop) => cropObserver.observe(crop));
       detail();
     }
     function detail() {
       const fr = 1 / st.Z, x0 = Math.min(Math.max(st.pc[0] - fr / 2, 0), 1 - fr), y0 = Math.min(Math.max(st.pc[1] - fr / 2, 0), 1 - fr);
       $$(".gi-img .box", row).forEach((b) => Object.assign(b.style, { left: x0 * 100 + "%", top: y0 * 100 + "%", width: fr * 100 + "%", height: fr * 100 + "%" }));
-      $$(".gd", det).forEach((c) => { if (loadDetails) c.style.backgroundImage = `url("${c.dataset.src}")`; c.style.backgroundSize = `${st.Z * 100}% ${st.Z * 100}%`; c.style.backgroundPosition = `${(x0 / (1 - fr)) * 100}% ${(y0 / (1 - fr)) * 100}%`; });
+      $$(".gd", det).forEach((crop) => {
+        crop.style.backgroundSize = `${st.Z * 100}% ${st.Z * 100}%`;
+        crop.style.backgroundPosition = `${(x0 / (1 - fr)) * 100}% ${(y0 / (1 - fr)) * 100}%`;
+      });
     }
-    row.addEventListener("pointermove", (e) => {
-      const b = e.target.closest(".gi-img"); if (!b) return;
-      const r = b.getBoundingClientRect(); st.pc = [(e.clientX - r.left) / r.width, (e.clientY - r.top) / r.height]; detail();
-    });
-    row.addEventListener("click", (e) => {
-      const b = e.target.closest(".gi-img"); if (!b) return;
+    function selectRegion(button, event) {
+      const r = button.getBoundingClientRect();
+      st.pc = event.detail === 0 && event.type === "click"
+        ? [0.5, 0.5]
+        : [(event.clientX - r.left) / r.width, (event.clientY - r.top) / r.height];
+      detail();
+    }
+    function openSample() {
       const set = SOURCES[st.src].sets[st.set];
       openViewer(set.items.map((it) => ({ title: `${set.name}${it.pickLabel ? ", " + esc(it.pickLabel) : ""}`, imgs: it.imgs, info: it.prompt ? `<p class="vw-prompt">“${esc(it.prompt)}”${it.seed != null ? ` <span class="vw-seed">seed ${it.seed}</span>` : ""}</p>` : "" })), st.item);
+    }
+    row.addEventListener("pointermove", (e) => {
+      if (e.pointerType !== "mouse") return;
+      const button = e.target.closest(".gi-img");
+      if (button) selectRegion(button, e);
     });
-    whenNear(det, () => { loadDetails = true; detail(); });
+    row.addEventListener("click", (e) => {
+      const button = e.target.closest(".gi-img");
+      if (!button) return;
+      if (touchClick(e) || touchPrimary.matches) selectRegion(button, e);
+      else openSample();
+    });
+    $(".gal-open", host).addEventListener("click", openSample);
     frame();
-  })();
+  });
 
   // ================================================================== real videos, side by side, one transport
-  (function videos() {
+  whenNear($("#vid"), () => {
     $("#h-video").innerHTML = copy.video.heading;
     $("#x-video").innerHTML = JC.paras(copy.video.introduction);
     math($("#x-video"));
@@ -197,7 +223,7 @@
       loadPosters();
     });
     if (!RM) new IntersectionObserver((es) => { es.forEach((e) => { if (e.isIntersecting && !playing && !host.dataset.started) { host.dataset.started = "1"; playAll(); } else if (!e.isIntersecting && playing) pauseAll(); }); }, { threshold: 0.4 }).observe(grid);
-  })();
+  });
 
   // ================================================================== BibTeX footer
   (function bib() {
@@ -240,15 +266,14 @@
   })();
 
   // ================================================================== section headings and introductions
-  (function headings() {
+  if (window.JELLO_LIVE_COPY) {
     $("#h-method").innerHTML = copy.method.heading;
     $("#x-method").innerHTML = `<p class="lede">${copy.method.introduction}</p>`;
     $("#h-search").innerHTML = copy.search.heading;
     $("#x-select").innerHTML = copy.search.introduction;
     $("#h-sched").innerHTML = copy.schedules.heading;
     $("#x-pattern").innerHTML = copy.schedules.introduction;
-  })();
-  math(document); // typeset any $math$ from content/*.md that the sections above did not
+  }
 
   JC.rail();
 })();

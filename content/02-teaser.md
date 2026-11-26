@@ -8,7 +8,7 @@ schedule data in js/teaser.js and are not listed here.
 -->
 
 ## caption
-**JELLO learns to loop PixelUMM’s DiT blocks.** At each denoising step, JELLO repeats the forward pass of a DiT block <span class="c-jello">$\times N$ times</span> based on a learned schedule. Each of PixelUMM’s 36 <span class="c-muted">pretrained DiT block weights</span> is merged with a <span class="c-adapter">lightweight adapter</span> learned by JELLO alongside the loop schedule.
+**JELLO learns to loop PixelUMM’s DiT blocks.** At each denoising step, JELLO repeats the forward pass of a DiT block <span class="c-jello">× <i>N</i> times</span> based on a learned schedule. Each of PixelUMM’s 36 <span class="c-muted">pretrained DiT block weights</span> is merged with a <span class="c-adapter">lightweight adapter</span> learned by JELLO alongside the loop schedule.
 
 ## narration
 <!-- The subtitles under the animation, in the order they appear. -->

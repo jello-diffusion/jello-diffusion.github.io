@@ -14,7 +14,8 @@ All the words on the page live in these Markdown files, one per section, in page
 | `08-schedules.md` | Loop schedules explorer |
 | `09-bibtex.md` | BibTeX entry and the note under it |
 
-Edit, save, and refresh the browser to preview changes over HTTP. `js/copy.js` reads these files when the page loads.
+Open the site with `?edit=1` to preview Markdown edits as you save and refresh. The published site and direct-file
+previews use the generated copy, which loads all the text in one request.
 
 Before sharing changes, run `node scripts/render-copy.cjs` from the repository root. It updates the text in
 `index.html` for readers without JavaScript, the copy used when opening the site directly from disk, and the
@@ -29,7 +30,7 @@ Use a local web server to see Markdown edits as you make them:
 python3 -m http.server 8770
 ```
 
-then open http://localhost:8770/.
+then open http://localhost:8770/?edit=1.
 
 ## Format
 

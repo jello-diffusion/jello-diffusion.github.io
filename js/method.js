@@ -4,7 +4,7 @@
 // hidden; #xo-btn opens the crossover and mutation playground in the shared dialog. Toy rules: see METHOD.md.
 (() => {
   "use strict";
-  const { P, copy, formatCopy, $, $$, S, H, adapted, RM, mulberry32, math, citeCards, tip, openDialog, onClose } = JC;
+  const { P, copy, formatCopy, $, $$, S, H, adapted, RM, mulberry32, math, citeCards, tip, touchClick, openDialog, onClose } = JC;
 
   // ==================================================================================================== toy engine
   // ENGINE START (pure; METHOD.md maps every rule to supplement Sec. B)
@@ -308,10 +308,11 @@
     function cardFor(id) {
       if (cards.has(id)) return cards.get(id);
       const el = H("div", { class: "st-card", "data-id": id, tabindex: "0" }, `<span class="st-cid num">#${id}</span><span class="st-cbody"><span class="st-thumb"></span><span class="st-adp" aria-hidden="true"><i></i></span></span>`);
-      el.addEventListener("pointerenter", () => hl(id, true));
-      el.addEventListener("pointerleave", () => hl(id, false));
+      el.addEventListener("pointerenter", (e) => { if (e.pointerType === "mouse") hl(id, true); });
+      el.addEventListener("pointerleave", (e) => { if (e.pointerType === "mouse") hl(id, false); });
       el.addEventListener("focus", () => hl(id, true));
       el.addEventListener("blur", () => hl(id, false));
+      el.addEventListener("click", (e) => { if (touchClick(e)) inspect(id, el, e, true); });
       cards.set(id, el);
       return el;
     }
@@ -368,12 +369,23 @@
       S("circle", { class: "st-ring", r: PL.narrow ? 12 : 14 }, g);
       S("circle", { class: "st-core", r: PL.narrow ? 9 : 10.5 }, g);
       S("text", { class: "st-dt", "text-anchor": "middle", y: 3.6 }, g).textContent = id;
-      g.addEventListener("pointerenter", (e) => { hl(id, true); const s = SNAPS[i], c = s.st[id]; if (c) tip.show(adapted(dotTip(c)), e.clientX, e.clientY); });
-      g.addEventListener("pointerleave", () => { hl(id, false); tip.hide(); });
+      g.addEventListener("pointerenter", (e) => { if (e.pointerType === "mouse") inspect(id, g, e); });
+      g.addEventListener("pointerleave", (e) => { if (e.pointerType === "mouse") { hl(id, false); tip.hide(); } });
+      g.addEventListener("click", (e) => { if (touchClick(e)) inspect(id, g, e, true); });
       dots.set(id, g);
       return g;
     }
     const dotTip = (c) => `<b>#${c.id}</b><br>${c.C} block calls (${c.S.length} steps)${c.R == null ? "" : `<br>reward ${c.R.toFixed(2)}`}<br>adapter trained in ${c.n} round${c.n === 1 ? "" : "s"}${c.from ? `<br>adapter copied from #${c.from}` : ""}`;
+    function inspect(id, trigger, event, pin = false) {
+      if (pin && tip.isPinned(trigger)) {
+        tip.hide();
+        return;
+      }
+      const candidate = SNAPS[i].st[id];
+      if (!candidate) return;
+      tip.show(adapted(dotTip(candidate)), event.clientX, event.clientY, pin ? trigger : null, () => hl(id, false));
+      hl(id, true);
+    }
     function frontierPath(candidates) {
       return candidates.slice().sort((a, b) => a.C - b.C)
         .map((candidate, index) => `${index ? "L" : "M"}${PL.x(candidate.C)},${PL.y(candidate.R)}`).join(" ");
@@ -686,10 +698,11 @@
       activeHelp?.classList.add("open");
     }
     $$(".xo-ops button", root).forEach((b) => {
-      b.addEventListener("pointerenter", () => showHelp(b));
-      b.addEventListener("pointerleave", () => showHelp($("button:focus", opsBox)));
-      b.addEventListener("focus", () => showHelp(b));
+      b.addEventListener("pointerenter", (e) => { if (e.pointerType === "mouse") showHelp(b); });
+      b.addEventListener("pointerleave", (e) => { if (e.pointerType === "mouse") showHelp($("button:focus-visible", opsBox)); });
+      b.addEventListener("focus", () => { if (b.matches(":focus-visible")) showHelp(b); });
       b.addEventListener("blur", () => showHelp($("button:hover", opsBox)));
+      b.addEventListener("click", (e) => { if (touchClick(e)) showHelp(b); });
     });
     root.addEventListener("keydown", (e) => {
       if (e.key !== "Escape" || !activeHelp) return;

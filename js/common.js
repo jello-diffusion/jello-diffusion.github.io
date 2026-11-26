@@ -1,13 +1,16 @@
 // R3 · single page. Shared helpers: DOM, tooltip, dialog, image viewer, rail, paper excerpts.
 "use strict";
 window.JC = (() => {
-  const { P, D, asset, math, adapted, refByKey, floatLabel } = JelloKit;
+  const { P, D, asset, math, loadScript, loadStyle, adapted, refByKey, floatLabel } = JelloKit;
   const SUPP = window.JELLO_SUPP;
   const copy = window.JELLO_COPY;
   // content entry -> one or more <p> elements (multi-paragraph entries already arrive as <p>s)
   const paras = (html) => (html.startsWith("<p>") ? html : `<p>${html}</p>`);
   const formatCopy = (template, values) => template.replace(/\{(\w+)\}/g, (token, name) => values[name] ?? token);
   const RM = matchMedia("(prefers-reduced-motion: reduce)").matches;
+  const noHover = matchMedia("(hover: none)");
+  const touchClick = (event) => event.pointerType === "touch" || event.pointerType === "pen" ||
+    (!event.pointerType && event.detail > 0 && noHover.matches);
   const $ = (s, r = document) => r.querySelector(s);
   const $$ = (s, r = document) => [...r.querySelectorAll(s)];
   const NS = "http://www.w3.org/2000/svg";
@@ -69,8 +72,11 @@ window.JC = (() => {
 
   // ---------------------------------------------------------------- tooltip (charts) and hover cards (citations)
   const tipEl = $("#tip");
+  let pinnedTip = null;
   const tip = {
-    show(html, x, y) {
+    show(html, x, y, owner, dismiss) {
+      if (pinnedTip && pinnedTip.owner !== owner) this.hide();
+      pinnedTip = owner ? { owner, dismiss } : null;
       // Tooltips must share the dialog’s top layer when a chart is expanded.
       const layer = dlg.open ? dlg : document.body;
       if (tipEl.parentElement !== layer) layer.append(tipEl);
@@ -82,8 +88,20 @@ window.JC = (() => {
       tipEl.style.left = Math.max(8, left) + "px"; tipEl.style.top = Math.max(8, top) + "px";
     },
     at(html, el) { const r = el.getBoundingClientRect(); this.show(html, r.right - 8, r.top + r.height / 2); },
-    hide() { tipEl.hidden = true; },
+    isPinned(owner) { return pinnedTip?.owner === owner; },
+    hide() {
+      tipEl.hidden = true;
+      const previous = pinnedTip;
+      pinnedTip = null;
+      previous?.dismiss?.();
+    },
   };
+  document.addEventListener("click", (event) => {
+    if (pinnedTip && !pinnedTip.owner.contains(event.target)) tip.hide();
+  });
+  document.addEventListener("keydown", (event) => {
+    if (event.key === "Escape" && pinnedTip) tip.hide();
+  });
 
   const card = $("#gcard");
   let cardOwner = null, hideT = 0;
@@ -95,31 +113,48 @@ window.JC = (() => {
       trigger.setAttribute("aria-expanded", String(open));
     }
   }
-  function showCard(btn, html) {
-    clearTimeout(hideT);
-    if (cardOwner && cardOwner !== btn) setCardState(cardOwner, false);
-    cardOwner = btn;
-    card.innerHTML = html; math(card); card.classList.add("open");
-    setCardState(btn, true);
+  function placeCard(btn) {
     const r = btn.getBoundingClientRect(), cw = card.offsetWidth, ch = card.offsetHeight;
     let left = r.left + scrollX + r.width / 2 - cw / 2;
     left = Math.max(12 + scrollX, Math.min(left, scrollX + innerWidth - cw - 12));
     let top = r.bottom + scrollY + 8;
     if (r.bottom + ch + 12 > innerHeight && r.top - ch - 8 > 0) top = r.top + scrollY - ch - 8;
-    card.style.left = left + "px"; card.style.top = top + "px";
+    card.style.left = left + "px";
+    card.style.top = Math.max(scrollY + 8, Math.min(top, scrollY + innerHeight - ch - 8)) + "px";
+  }
+  function showCard(btn, html) {
+    clearTimeout(hideT);
+    if (cardOwner && cardOwner !== btn) setCardState(cardOwner, false);
+    cardOwner = btn;
+    card.innerHTML = html;
+    card.classList.add("open");
+    setCardState(btn, true);
+    placeCard(btn);
+    math(card).then(() => { if (cardOwner === btn) placeCard(btn); });
   }
   function hideCard(now) {
     const go = () => { card.classList.remove("open"); if (cardOwner) setCardState(cardOwner, false); cardOwner = null; };
     clearTimeout(hideT); now ? go() : (hideT = setTimeout(go, 160));
   }
-  card.addEventListener("mouseenter", () => clearTimeout(hideT));
-  card.addEventListener("mouseleave", () => hideCard());
+  card.addEventListener("pointerenter", (e) => { if (e.pointerType === "mouse") clearTimeout(hideT); });
+  card.addEventListener("pointerleave", (e) => { if (e.pointerType === "mouse") hideCard(); });
   document.addEventListener("keydown", (e) => { if (e.key === "Escape" && cardOwner) hideCard(true); });
   document.addEventListener("click", (e) => { if (!card.contains(e.target) && !cardOwner?.contains(e.target)) hideCard(true); });
   function bindCards(root, sel, htmlFor) {
-    root.addEventListener("mouseover", (e) => { const b = e.target.closest(sel); if (b) showCard(b, htmlFor(b)); });
-    root.addEventListener("mouseout", (e) => { const b = e.target.closest(sel); if (b && !b.contains(e.relatedTarget)) hideCard(); });
-    root.addEventListener("focusin", (e) => { const b = e.target.closest(sel); if (b) showCard(b, htmlFor(b)); });
+    root.addEventListener("pointerover", (e) => {
+      if (e.pointerType !== "mouse") return;
+      const b = e.target.closest(sel);
+      if (b && !b.contains(e.relatedTarget)) showCard(b, htmlFor(b));
+    });
+    root.addEventListener("pointerout", (e) => {
+      if (e.pointerType !== "mouse") return;
+      const b = e.target.closest(sel);
+      if (b && !b.contains(e.relatedTarget)) hideCard();
+    });
+    root.addEventListener("focusin", (e) => {
+      const b = e.target.closest(sel);
+      if (b?.matches(":focus-visible")) showCard(b, htmlFor(b));
+    });
     root.addEventListener("focusout", (e) => { if (e.target.closest(sel) && !card.contains(e.relatedTarget)) hideCard(); });
     root.addEventListener("click", (e) => {
       const trigger = e.target.closest(sel);
@@ -127,6 +162,13 @@ window.JC = (() => {
       e.preventDefault();
       if (cardOwner === trigger) hideCard(true);
       else showCard(trigger, htmlFor(trigger));
+    });
+    root.addEventListener("keydown", (e) => {
+      const trigger = e.target.closest(sel);
+      if (trigger?.matches('a[role="button"]') && (e.key === "Enter" || e.key === " ")) {
+        e.preventDefault();
+        trigger.click();
+      }
     });
   }
   // citations inside quoted paper text: hover cards only, no jump to a reference list
@@ -164,24 +206,29 @@ window.JC = (() => {
   });
   const onClose = (f) => (onDlgClose = f);
 
-  // ---------------------------------------------------------------- image viewer: side by side, synced zoom/pan, originals
+  // ---------------------------------------------------------------- image viewer: synced zoom and pan
   // items: [{title, imgs:[{src, full, label, ours, sub}], info}]
   function openViewer(items, i0 = 0) {
     let i = i0;
     const body = openDialog("", "viewer");
     body.innerHTML = `<div class="vw-tools">
-        <button type="button" class="v-btn" data-a="prev" aria-label="Previous">‹</button><span class="vw-count num"></span><button type="button" class="v-btn" data-a="next" aria-label="Next">›</button>
-        <span class="v-sep"></span>
-        <button type="button" class="v-btn" data-a="out" aria-label="Zoom out">−</button><span class="vw-zoom num">100%</span><button type="button" class="v-btn" data-a="in" aria-label="Zoom in">+</button>
-        <button type="button" class="v-btn v-text" data-a="fit">Fit</button><button type="button" class="v-btn v-text" data-a="px">1:1</button>
-        <span class="vw-hint">Scroll or double-click to zoom, drag to pan; all panels move together.</span>
+        <div class="vw-nav" role="group" aria-label="Image sets" ${items.length < 2 ? "hidden" : ""}>
+          <button type="button" class="v-btn" data-a="prev" aria-label="Previous">‹</button><span class="vw-count num"></span><button type="button" class="v-btn" data-a="next" aria-label="Next">›</button>
+        </div>
+        <div class="vw-scale" role="group" aria-label="Image zoom">
+          <button type="button" class="v-btn" data-a="out" aria-label="Zoom out">−</button><span class="vw-zoom num">100%</span><button type="button" class="v-btn" data-a="in" aria-label="Zoom in">+</button>
+          <button type="button" class="v-btn v-text" data-a="fit">Fit</button><button type="button" class="v-btn v-text" data-a="px">1:1</button>
+        </div>
+        <span class="vw-hint">Double-click to zoom. Drag to pan all images together.</span>
       </div>
       <div class="vw-panes"></div><div class="vw-info"></div>`;
     const panes = $(".vw-panes", body);
+    const portrait = matchMedia("(orientation: portrait)");
     let z = 1, x = 0, y = 0, fit = 1, nat = { w: 512, h: 512 };
     const zoomLab = $(".vw-zoom", body);
     const apply = () => {
       $$(".vw-wrap", panes).forEach((w) => { w.style.transform = `translate(${x}px,${y}px) scale(${z})`; w.classList.toggle("px", z / fit > 1.6 || z > 1.5); });
+      panes.classList.toggle("zoomed", z > fit);
       zoomLab.textContent = Math.round(z * 100) + "%";
     };
     const stageSize = () => { const st = $(".vw-stage", panes); return st ? { W: st.clientWidth, H: st.clientHeight } : { W: 1, H: 1 }; };
@@ -191,7 +238,6 @@ window.JC = (() => {
       const it = items[i];
       $("#dlg-title").innerHTML = it.title;
       $(".vw-count", body).textContent = items.length > 1 ? `${i + 1} / ${items.length}` : "";
-      $$("[data-a=prev],[data-a=next]", body).forEach((b) => (b.hidden = items.length < 2));
       panes.style.setProperty("--n", it.imgs.length);
       panes.innerHTML = it.imgs.map((m) => `<div class="vw-pane${m.ours ? " ours" : ""}"><div class="vw-stage" tabindex="0"><div class="vw-wrap"><img alt="${esc(m.label || "")}" draggable="false"></div></div><span class="vw-lab">${m.label || ""}${m.sub ? ` <span class="vw-sub">${m.sub}</span>` : ""}</span></div>`).join("");
       $(".vw-info", body).innerHTML = it.info || "";
@@ -210,13 +256,25 @@ window.JC = (() => {
         img.src = asset(m.src);
       });
       $$(".vw-stage", panes).forEach((st) => {
-        st.addEventListener("wheel", (e) => { e.preventDefault(); const r = st.getBoundingClientRect(); zoomAt(Math.exp(-e.deltaY * 0.0018), e.clientX - r.left, e.clientY - r.top); }, { passive: false });
+        st.addEventListener("wheel", (e) => {
+          if (portrait.matches && panes.scrollHeight > panes.clientHeight && !e.ctrlKey) return;
+          e.preventDefault();
+          const r = st.getBoundingClientRect();
+          zoomAt(Math.exp(-e.deltaY * 0.0018), e.clientX - r.left, e.clientY - r.top);
+        }, { passive: false });
         st.addEventListener("dblclick", (e) => { const r = st.getBoundingClientRect(); zoomAt(2, e.clientX - r.left, e.clientY - r.top); });
         let drag = null;
-        st.addEventListener("pointerdown", (e) => { drag = { px: e.clientX, py: e.clientY, x, y }; st.setPointerCapture(e.pointerId); st.classList.add("drag"); });
+        st.addEventListener("pointerdown", (e) => {
+          if (e.pointerType === "touch" && portrait.matches && z <= fit) return;
+          drag = { px: e.clientX, py: e.clientY, x, y };
+          st.setPointerCapture(e.pointerId);
+          st.classList.add("drag");
+        });
         st.addEventListener("pointermove", (e) => { if (!drag) return; x = drag.x + e.clientX - drag.px; y = drag.y + e.clientY - drag.py; apply(); });
         const up = () => { drag = null; st.classList.remove("drag"); };
-        st.addEventListener("pointerup", up); st.addEventListener("pointercancel", up);
+        st.addEventListener("pointerup", up);
+        st.addEventListener("pointercancel", up);
+        st.addEventListener("lostpointercapture", up);
         st.addEventListener("keydown", (e) => {
           const { W, H: Hh } = stageSize();
           if (e.key === "+" || e.key === "=") zoomAt(1.25, W / 2, Hh / 2);
@@ -387,16 +445,6 @@ window.JC = (() => {
     observer.observe(element);
   }
 
-  function loadScript(src, attributes = {}) {
-    return new Promise((resolve, reject) => {
-      const script = document.createElement("script");
-      Object.assign(script, attributes, { src });
-      script.onload = resolve;
-      script.onerror = () => reject(new Error(`Could not load ${src}`));
-      document.head.append(script);
-    });
-  }
-
   // ---------------------------------------------------------------- section navigation
   function rail() {
     const list = $("#rail-list");
@@ -405,7 +453,9 @@ window.JC = (() => {
     const btn = $(".strip-btn");
     const sections = $$("a.blk", list).map((link) => {
       const caption = $(".lbl", link);
-      caption.innerHTML = caption.dataset.copy.split(".").reduce((entry, key) => entry[key], copy);
+      if (window.JELLO_LIVE_COPY) {
+        caption.innerHTML = caption.dataset.copy.split(".").reduce((entry, key) => entry[key], copy);
+      }
       return {
         link,
         anchor: document.getElementById(link.hash.slice(1)),
@@ -473,6 +523,7 @@ window.JC = (() => {
 
   // ---------------------------------------------------------------- page text
   function fillText() {
+    if (!window.JELLO_LIVE_COPY) return;
     const { title, subtitle, expansion, authors, venue } = copy.home;
     document.title = `${title}: ${subtitle}`;
     $("#t-short").textContent = title;
@@ -499,18 +550,24 @@ window.JC = (() => {
     $(".bib-note").innerHTML = adapted(copy.bibtex.note);
   }
 
-  return { P, D, SUPP, copy, formatCopy, paras, asset, math, adapted, floatLabel, RM, $, $$, S, H, esc, sleep, full, K, mulberry32, findSec, blocksOf, excerpt, sent, secNum,
+  return { P, D, SUPP, copy, formatCopy, paras, asset, math, adapted, floatLabel, RM, touchClick, $, $$, S, H, esc, sleep, full, K, mulberry32, findSec, blocksOf, excerpt, sent, secNum,
     tip, bindCards, citeCards, openDialog, onClose, openViewer, expandInto, EXPAND, seg, tabs, schedule, ranges, fmtR, blockStack, runPass,
-    parseTable, plainMethod, rail, whenNear, loadScript, fillText, secHead, xsrc, plain, bbRank, bbSort };
+    parseTable, plainMethod, rail, whenNear, loadScript, loadStyle, fillText, secHead, xsrc, plain, bbRank, bbSort };
 })();
 JC.fillText();
 
 const widgetBase = document.currentScript.src;
-for (const [selector, filename] of [["#stepper", "method.js"], ["#sx", "schedules.js"]]) {
+for (const [selector, filename, stylesheet] of [
+  ["#tz", "teaser.js"],
+  ["#stepper", "method.js", "method.css"],
+  ["#results", "results.js"],
+  ["#sx", "schedules.js", "schedules.css"],
+]) {
   const host = document.querySelector(selector);
   host.dataset.pending = "";
   JC.whenNear(host, async () => {
     try {
+      if (stylesheet) await JC.loadStyle(new URL("../css/" + stylesheet, widgetBase));
       await JC.loadScript(new URL(filename, widgetBase));
     } catch (error) {
       host.textContent = "The interactive view could not load.";
@@ -518,5 +575,5 @@ for (const [selector, filename] of [["#stepper", "method.js"], ["#sx", "schedule
     } finally {
       delete host.dataset.pending;
     }
-  }, "560px 0px");
+  }, selector === "#tz" ? "160px 0px" : "560px 0px");
 }

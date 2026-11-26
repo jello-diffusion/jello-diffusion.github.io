@@ -1,7 +1,7 @@
 // Results: Pareto explorer (01 format, line labels, nearest-point hover), web-native tables by backbone (video table
 // under the videos), and "what JELLO adds" dimension charts at the end of the results.
 (() => {
-  const { P, D, copy, $, $$, S, H, findSec, sent, math, citeCards, tip, seg, tabs, parseTable, plainMethod, expandInto, EXPAND, esc, secHead, plain, bbSort, whenNear, loadScript } = JC;
+  const { P, D, copy, $, $$, S, H, findSec, sent, math, citeCards, tip, seg, tabs, parseTable, plainMethod, expandInto, EXPAND, esc, secHead, plain, bbSort, whenNear, loadScript, touchClick } = JC;
 
   const TB = { t1: parseTable("tab:scale-rae-main"), t2: parseTable("tab:pixel-main"), t3: parseTable("tab:pixelumm_vbench") };
   // text: content/06-results.md
@@ -88,8 +88,16 @@
         t.textContent = `${d >= 0 ? "+" : "−"}${Math.abs(d).toFixed(met.dp)}`;
         if (rw) S("text", { class: "dc-sub", x: W - rw + 8, y: cy + 4 }, svg).textContent = `${r.sa} → ${r.sb}`;
         const hit = S("rect", { x: 0, y, width: W, height: rh, fill: "transparent" }, svg);
-        hit.addEventListener("pointermove", (e) => tip.show(`<b>${esc(r.group ? r.group + ", " : "")}${esc(r.label)}</b><br>${c.a}: <b class="num">${r.a}</b> (${r.sa})<br>${c.b}: <b class="num">${r.b}</b> (${r.sb})`, e.clientX, e.clientY));
-        hit.addEventListener("pointerleave", () => tip.hide());
+        const details = `<b>${esc(r.group ? r.group + ", " : "")}${esc(r.label)}</b><br>${c.a}: <b class="num">${r.a}</b> (${r.sa})<br>${c.b}: <b class="num">${r.b}</b> (${r.sb})`;
+        hit.addEventListener("pointermove", (e) => {
+          if (e.pointerType === "mouse") tip.show(details, e.clientX, e.clientY);
+        });
+        hit.addEventListener("pointerleave", (e) => { if (e.pointerType === "mouse") tip.hide(); });
+        hit.addEventListener("click", (e) => {
+          if (!touchClick(e)) return;
+          if (tip.isPinned(hit)) tip.hide();
+          else tip.show(details, e.clientX, e.clientY, hit);
+        });
         y += rh;
       }
     }
@@ -124,13 +132,15 @@
     const host = $("#pareto");
     host.innerHTML = `<div class="chart-box pareto-box">
       <div class="pb-controls"><span class="pb-bb"></span><span class="pb-metric"></span></div>
-      <div class="pb-chart"><svg class="pareto" tabindex="0" role="img"></svg><button type="button" class="chart-x" aria-label="Expand chart">${EXPAND}</button></div>
+      <div class="pb-chart"><svg class="pareto" tabindex="0" role="img" aria-describedby="pareto-instructions"></svg><button type="button" class="chart-x" aria-label="Expand chart">${EXPAND}</button></div>
+      <p class="sr" id="pareto-instructions">Use the arrow keys to inspect points. On a touchscreen, tap near a point.</p>
+      <output class="sr" id="pareto-selection"></output>
       <div class="legend" aria-label="Method families"></div>
       <p class="chart-note">${R.tradeOffNote}</p></div>`;
     const box = $(".pareto-box", host), svgEl = $("svg.pareto", host), chartBox = $(".pb-chart", host);
     seg($(".pb-bb", host), BACKBONES.map((b) => ({ value: b, label: esc(b) })), st.bb, (v) => { st.bb = v; draw(); }, "Backbone");
     seg($(".pb-metric", host), METRICS.map((m) => ({ value: m.k, label: m.name })), st.metric, (v) => { st.metric = v; draw(); }, "Metric");
-    const leg = $(".legend", host);
+    const leg = $(".legend", host), selection = $("#pareto-selection", host);
     leg.innerHTML = GROUPS.map((g) => `<button type="button" class="lg ${g.id === "jello" ? "ours" : ""}" data-g="${g.id}" aria-pressed="${st.active.has(g.id)}" style="--c:${g.color}"><i></i>${g.name}</button>`).join("");
     leg.addEventListener("click", (e) => { const b = e.target.closest("button"); if (!b) return; const id = b.dataset.g; st.active.has(id) ? st.active.delete(id) : st.active.add(id); b.setAttribute("aria-pressed", st.active.has(id)); draw(); });
     function rowsFor() {
@@ -143,6 +153,8 @@
       return rows;
     }
     function draw() {
+      if (tip.isPinned(svgEl)) tip.hide();
+      selection.textContent = "";
       const all = rowsFor(), rows = all.filter((r) => st.active.has(r.g.id));
       const W = Math.max(300, chartBox.clientWidth), small = W < 560, big = box.classList.contains("in-dlg");
       const Hh = big ? Math.max(360, Math.min(innerHeight * 0.62, 640)) : Math.max(300, Math.min(440, W * 0.56));
@@ -193,21 +205,42 @@
         }
       }
       const ring = plot.append("circle").attr("class", "ring").attr("r", 9).attr("opacity", 0);
-      const show = (d) => {
-        ring.attr("cx", xs(d.tmacs)).attr("cy", ys(d.y)).attr("stroke", d.g.color).attr("opacity", 1);
-        const r = svgEl.getBoundingClientRect();
-        const px = r.left + (xs(d.tmacs) * r.width) / W, py = r.top + (ys(d.y) * r.height) / Hh;
-        tip.show(`<span class="tp-k" style="--c:${d.g.color}">${d.g.name}${d.front ? "" : ", dominated"}</span><b>${esc(cleanLabel(d.label))}</b>${d.meanflow ? " (MeanFlow)" : ""}<span class="tp-v"><span>TMACs</span><b class="num">${d.tmacs}</b><span>${mname}</span><b class="num">${fmt(st.metric, d.y)}</b></span>`, px, py);
+      let tappedPoint;
+      const clearSelection = () => {
+        tappedPoint = null;
+        ring.attr("opacity", 0);
+        selection.textContent = "";
       };
-      const hide = () => { ring.attr("opacity", 0); tip.hide(); };
-      svgEl.onpointermove = (e) => {
+      const show = (d, {pin = false, announce = false} = {}) => {
+        const r = svgEl.getBoundingClientRect();
+        const px = r.left + (xs(d.tmacs) * r.width) / W;
+        const py = r.top + (ys(d.y) * r.height) / Hh;
+        const label = cleanLabel(d.label);
+        const metric = fmt(st.metric, d.y);
+        tip.show(`<span class="tp-k" style="--c:${d.g.color}">${d.g.name}${d.front ? "" : ", dominated"}</span><b>${esc(label)}</b>${d.meanflow ? " (MeanFlow)" : ""}<span class="tp-v"><span>TMACs</span><b class="num">${d.tmacs}</b><span>${mname}</span><b class="num">${metric}</b></span>`, px, py, pin ? svgEl : null, clearSelection);
+        ring.attr("cx", xs(d.tmacs)).attr("cy", ys(d.y)).attr("stroke", d.g.color).attr("opacity", 1);
+        if (pin) tappedPoint = d;
+        if (announce) selection.textContent = `${label}, ${d.tmacs} TMACs, ${mname} ${metric}`;
+      };
+      const hide = () => { clearSelection(); tip.hide(); };
+      function nearestPoint(e, radius) {
         const r = svgEl.getBoundingClientRect(), sx = r.width / W;
         const mx = (e.clientX - r.left) / sx, my = (e.clientY - r.top) / sx;
-        let best = null, bd = Infinity;
-        for (const d of rows) { const dx = xs(d.tmacs) - mx, dy = ys(d.y) - my, dd = dx * dx + dy * dy - (d.front ? 30 : 0); if (dd < bd) { bd = dd; best = d; } }
-        if (best && Math.sqrt(Math.max(0, bd)) * sx < 72) show(best); else hide();
+        let best = null, distance = Infinity;
+        for (const d of rows) {
+          const dx = xs(d.tmacs) - mx, dy = ys(d.y) - my;
+          const candidateDistance = dx * dx + dy * dy - (d.front ? 30 : 0);
+          if (candidateDistance < distance) { distance = candidateDistance; best = d; }
+        }
+        return Math.sqrt(Math.max(0, distance)) * sx < radius ? best : null;
+      }
+      svgEl.onpointermove = (e) => {
+        if (e.pointerType !== "mouse") return;
+        const point = nearestPoint(e, 72);
+        if (point) show(point);
+        else hide();
       };
-      svgEl.onpointerleave = hide;
+      svgEl.onpointerleave = (e) => { if (e.pointerType === "mouse") hide(); };
       const seq = rows.slice().sort((a, b) => a.tmacs - b.tmacs || a.y - b.y);
       let k = -1;
       svgEl.onkeydown = (e) => {
@@ -215,10 +248,18 @@
         e.preventDefault();
         if (e.key === "Escape" || !seq.length) { k = -1; return hide(); }
         k = e.key === "ArrowRight" ? (k + 1) % seq.length : (k - 1 + seq.length) % seq.length;
-        show(seq[k]);
+        show(seq[k], {announce: true});
       };
       svgEl.onblur = hide;
-      svgEl.onclick = () => { if (!box.classList.contains("in-dlg")) expandInto(`${esc(copy.results.heading)}: ${esc(st.bb)}`, box); };
+      svgEl.onclick = (e) => {
+        if (touchClick(e)) {
+          const point = nearestPoint(e, 32);
+          if (!point || tappedPoint === point) hide();
+          else show(point, {pin: true, announce: true});
+        } else if (!box.classList.contains("in-dlg")) {
+          expandInto(`${esc(copy.results.heading)}: ${esc(st.bb)}`, box);
+        }
+      };
     }
     $(".chart-x", host).addEventListener("click", (e) => { e.stopPropagation(); if (!box.classList.contains("in-dlg")) expandInto(esc(copy.results.heading), box); });
     let width = chartBox.clientWidth;
@@ -262,7 +303,10 @@
       const base = st.delta ? V.rows.find((x) => /^No loop/.test(plainMethod(x.method))) : null;
       let body = "", prev = null;
       for (const r of rows) {
-        if (grouped && r.tr !== prev) { body += `<tr class="grp"><th colspan="${T.cols.length + 1}" scope="rowgroup">${r.tr}</th></tr>`; prev = r.tr; }
+        if (grouped && r.tr !== prev) {
+          body += `<tr class="grp"><th colspan="${T.cols.length + 1}" scope="rowgroup"><span class="grp-label">${r.tr}</span></th></tr>`;
+          prev = r.tr;
+        }
         const cells = r.cells.map((c, j) => {
           let dl = "";
           if (base && base !== r && !isNaN(c.v)) {

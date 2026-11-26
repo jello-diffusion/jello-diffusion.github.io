@@ -1,5 +1,4 @@
-// Loads the editable Markdown, then starts the page scripts in the order listed in data-scripts.
-// The generated copy also supports previews opened directly from disk.
+// Starts the page from the generated copy. The HTTP editor preview can load raw Markdown.
 (() => {
   "use strict";
   // In page order. The part after "NN-" is the namespace: content/05-search.md becomes JELLO_COPY.search.
@@ -123,23 +122,20 @@
     }
   }
 
-  function loadFallback() {
-    const script = document.createElement("script");
-    script.src = new URL("fallback.js", base);
-    script.onload = () => start(window.JELLO_FALLBACK_COPY);
-    document.head.append(script);
-  }
-
-  if (location.protocol === "file:") {
-    loadFallback();
-  } else {
+  const editPreview = /^https?:$/.test(location.protocol) && new URLSearchParams(location.search).get("edit") === "1";
+  if (editPreview) {
     Promise.all(FILES.map(async (file) => {
       const response = await fetch(new URL(file + ".md", base), { cache: "no-cache" });
       if (!response.ok) throw new Error(`content/${file}.md: HTTP ${response.status}`);
       return response.text();
-    })).then((texts) => start(parseFiles(texts))).catch((error) => {
+    })).then((texts) => {
+      window.JELLO_LIVE_COPY = true;
+      start(parseFiles(texts));
+    }).catch((error) => {
       console.warn("Using the bundled page copy.", error);
-      loadFallback();
+      start(window.JELLO_COPY_DATA);
     });
+  } else {
+    start(window.JELLO_COPY_DATA);
   }
 })();

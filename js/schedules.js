@@ -7,7 +7,7 @@
 (() => {
   const host = document.getElementById("sx");
   if (!host || !window.JC) return;
-  const { D, S, H, adapted: A, tip, copy } = JC;
+  const { D, S, H, adapted: A, tip, touchClick, copy } = JC;
   const SX = copy.schedules, PANEL = SX.panel, CH = SX.chart; // text: content/08-schedules.md
 
   const ORDER = ["PixelUMM", "MiniT2I", "Scale-RAE 2.4B", "Scale-RAE 9.8B", "RAEv2"];
@@ -149,8 +149,11 @@
     ul.querySelectorAll("button.sx-fact").forEach((btn) => {
       const f = facts[+btn.dataset.i];
       const go = () => { tip.hide(); highlight(f.h); read.innerHTML = A(f.txt); };
-      btn.addEventListener("mouseenter", go); btn.addEventListener("focus", go); btn.addEventListener("click", go);
-      btn.addEventListener("mouseleave", () => clear()); btn.addEventListener("blur", () => clear());
+      btn.addEventListener("pointerenter", (e) => { if (e.pointerType === "mouse") go(); });
+      btn.addEventListener("pointerleave", (e) => { if (e.pointerType === "mouse") clear(); });
+      btn.addEventListener("focus", () => { if (btn.matches(":focus-visible")) go(); });
+      btn.addEventListener("click", go);
+      btn.addEventListener("blur", () => clear());
     });
   }
   function side() {
@@ -265,8 +268,18 @@
     };
     svg.addEventListener("pointermove", (e) => { if (e.pointerType !== "mouse") return; const h = locate(e); h ? show(h, e.clientX, e.clientY) : clear(); });
     svg.addEventListener("pointerleave", (e) => { if (e.pointerType === "mouse") clear(); });
-    svg.addEventListener("pointerdown", (e) => { if (e.pointerType === "mouse") return; const h = locate(e); h ? show(h, e.clientX, e.clientY) : clear(); });
-    svg.addEventListener("focus", () => { if (!kcur) kcur = firstLoop(); show(kcur); });
+    svg.addEventListener("click", (e) => {
+      if (!touchClick(e)) return;
+      kcur = null;
+      const h = locate(e);
+      if (h) show(h, e.clientX, e.clientY, svg);
+      else clear();
+    });
+    svg.addEventListener("focus", () => {
+      if (!svg.matches(":focus-visible")) return;
+      if (!kcur) kcur = firstLoop();
+      show(kcur);
+    });
     svg.addEventListener("blur", () => clear());
     svg.addEventListener("keydown", (e) => {
       const d = { ArrowRight: [1, 0], ArrowLeft: [-1, 0], ArrowUp: [0, 1], ArrowDown: [0, -1], PageUp: [0, 5], PageDown: [0, -5], Home: [-T, 0], End: [T, 0] }[e.key];
@@ -294,15 +307,16 @@
     };
     const open = () => { pop.hidden = false; btn.setAttribute("aria-expanded", "true"); place(); };
     const close = () => { if (pinned !== pop) { pop.hidden = true; btn.setAttribute("aria-expanded", "false"); } };
-    btn.addEventListener("mouseenter", open); btn.addEventListener("mouseleave", close);
-    btn.addEventListener("focus", open); btn.addEventListener("blur", () => { pinned = null; close(); });
+    btn.addEventListener("pointerenter", (e) => { if (e.pointerType === "mouse") open(); });
+    btn.addEventListener("pointerleave", (e) => { if (e.pointerType === "mouse") close(); });
+    btn.addEventListener("focus", () => { if (btn.matches(":focus-visible")) open(); });
+    btn.addEventListener("blur", () => { pinned = null; close(); });
     btn.addEventListener("click", () => { if (pinned === pop) { pinned = null; close(); } else { pinned = pop; open(); } });
     btn.addEventListener("keydown", (e) => { if (e.key === "Escape") { pinned = null; close(); } });
   }
   const hidePop = (p) => { p.hidden = true; const b = host.querySelector(`[aria-controls="${p.id}"]`); if (b) b.setAttribute("aria-expanded", "false"); if (pinned === p) pinned = null; };
   document.addEventListener("pointerdown", (e) => {
     if (!e.target.closest(".sx-info, .sx-pop")) wrap.querySelectorAll(".sx-pop").forEach(hidePop);
-    if (e.pointerType !== "mouse" && !e.target.closest("#sx")) clear();
   });
 
   // ---------------------------------------------------------------- highlight + readout
@@ -342,7 +356,7 @@
     }
     if (h.cur) { const [t, b] = h.cur; cursor.setAttribute("x", t * cw); cursor.setAttribute("y", (B - 1 - b) * ch); cursor.removeAttribute("visibility"); }
   }
-  function show(h, cx, cy) {
+  function show(h, cx, cy, owner) {
     const { T, B, M, stepX, blockSteps, spans, ad } = m;
     let html, line;
     if (h.t != null) {
@@ -367,7 +381,10 @@
       line = `Block ${b + 1} of ${B}: weights changed by ${pc(ad.W[b])}; ${ss.length ? `loops at ${plural(ss.length, "step")} (${list(ss.map((t) => t + 1))})` : "never loops"}.`;
     }
     read.innerHTML = A(line);
-    if (cx != null) tip.show(`<span class="sx-tt">${html}</span>`, cx, cy);
+    if (cx != null) tip.show(`<span class="sx-tt">${html}</span>`, cx, cy, owner, () => {
+      highlight(null);
+      read.textContent = "";
+    });
     else { const r = R.cursor.getBoundingClientRect(); tip.show(`<span class="sx-tt">${html}</span>`, r.right, r.bottom); }
   }
   function clear() {
