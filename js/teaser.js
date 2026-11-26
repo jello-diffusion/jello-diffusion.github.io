@@ -3,7 +3,7 @@
 // Everything on screen is a pure function of the playhead time, so the progress bar can scrub to any moment.
 (() => {
   "use strict";
-  const { $, S, H, asset, full, RM, schedule, ranges, fmtR, openViewer, esc, SUPP, copy, formatCopy } = JC;
+  const { $, S, H, asset, full, RM, schedule, ranges, fmtR, openViewer, esc, SUPP, copy, formatCopy, math } = JC;
   const host = $("#tz");
   if (!host) return;
   const TR = SUPP.trajectory, SCH = schedule("PixelUMM"), T = SCH.steps, NB = SCH.blocks, M = SCH.M;
@@ -31,6 +31,7 @@
   // ================================================================ narration
   const firstLoops = rangesOf(1);
   const narration = copy.teaser.narration;
+  const L = copy.teaser.labels; // content/02-teaser.md
   const NAR = {
     ...narration,
     loop: formatCopy(narration.loop, { repetitions: times(firstLoops[0].runs) }),
@@ -56,7 +57,7 @@
 
   // ================================================================ timeline
   // scene: {ch, kind, k, dur, ...}; chapters for the progress bar
-  const CH = ["Noise", "Into the DiT", "Forward pass", "Estimate and update", "Step 2", `Steps 3–${T}`, "Result"];
+  const CH = copy.teaser.chapters.map((c) => formatCopy(c, { last: T }));
   const PROF = {
     narrated: { lead: 1.1, blk: 0.1, loopRun: 0.16, hold1: 1.9, hold2: 1.2, tail: 0.6 },
     medium: { lead: 0.25, blk: 0.035, loopRun: 0.075, tail: 0.25 },
@@ -218,10 +219,10 @@
     labs.innerHTML = "";
     E.L = {};
     for (const id of ["chip", "tile", "blocks", "adapter", "loop", "cmpL", "cmpR"]) E.L[id] = H("div", { class: `tz-lbl tz-l-${id}` }, "", labs);
-    E.L.blocks.textContent = "36 transformer blocks";
-    E.L.adapter.textContent = "adapter θ on every block, trained by JELLO";
-    E.L.cmpL.innerHTML = `<span class="tz-ours">JELLO</span>`;
-    E.L.cmpR.innerHTML = "No loop";
+    E.L.blocks.innerHTML = L.blocks;
+    E.L.adapter.innerHTML = L.adapter;
+    E.L.cmpL.innerHTML = `<span class="tz-ours">${L.jello}</span>`;
+    E.L.cmpR.innerHTML = L.noLoop;
     place(E.L.blocks, G.lab.blocks); place(E.L.adapter, G.lab.adapter); place(E.L.tile, G.lab.tile); place(E.L.chip, G.lab.chip);
     prev = {};
   }
@@ -269,7 +270,7 @@
     switch (sc.kind) {
       case "noise": {
         f.stackOp = 0.35; f.arr = { in: [0, 0], out: [0, 0], upd: [0, 0] };
-        chip("random noise", ramp(u, 0.12, 0.3)); f.sub = NAR.noise; f.col = 1;
+        chip(L.noise, ramp(u, 0.12, 0.3)); f.sub = NAR.noise; f.col = 1;
         break;
       }
       case "enter": case "stack": case "adapter": {
@@ -280,8 +281,8 @@
         f.tile = v >= 1 ? [TR.noise, null, 0] : null;
         const pin = sc.kind === "enter" ? ramp(u, 0.55, 0.95) : 1;
         f.arr = { in: [pin, sc.kind === "enter" && pin > 0 && pin < 1 ? 1 : 0], out: [0, 0], upd: [0, 0] };
-        if (sc.kind === "enter") chip("random noise", 1 - ramp(u, 0.0, 0.2));
-        if (v >= 1) f.lab.tile = { text: "random noise", op: sc.kind === "enter" ? ramp(u, 0.55, 0.7) : 1 };
+        if (sc.kind === "enter") chip(L.noise, 1 - ramp(u, 0.0, 0.2));
+        if (v >= 1) f.lab.tile = { text: L.noise, op: sc.kind === "enter" ? ramp(u, 0.55, 0.7) : 1 };
         if (sc.kind !== "enter") { f.lab.blocks = { op: sc.kind === "stack" ? ramp(u, 0.05, 0.2) : 1 }; f.bracket = f.lab.blocks.op; }
         if (sc.kind === "adapter") { f.lab.adapter = { op: ramp(u, 0.05, 0.2) }; f.theta = 0.5 + 0.5 * Math.sin(Math.min(1, u / 0.6) * Math.PI * 3 - Math.PI / 2); }
         f.sub = NAR[sc.kind];
@@ -291,7 +292,7 @@
         f.big = [prevBig(k), null, 0]; f.bigOp = k === 1 ? 0.28 : 1;
         f.tile = [XT(k - 1), null, 0];
         f.arr = { in: [sc.kind === "in" ? u : 0, sc.kind === "in" ? 1 : 0], out: [0, 0], upd: [0, 0] };
-        if (med) { f.sub = NAR.step2; chip("estimate of the clean image"); f.lab.tile = { text: "slightly less noisy", op: 1 - ramp(u, 0.5, 1) }; }
+        if (med) { f.sub = NAR.step2; chip(L.estimate); f.lab.tile = { text: L.lessNoisy, op: 1 - ramp(u, 0.5, 1) }; }
         if (fast) f.sub = sc.g.text;
         break;
       }
@@ -303,7 +304,7 @@
         if (narr) {
           const fade = 1 - ramp(s, 0, 0.5);
           f.lab.blocks = { op: fade }; f.lab.adapter = { op: fade }; f.bracket = fade;
-          f.lab.tile = { text: "random noise", op: fade };
+          f.lab.tile = { text: L.noise, op: fade };
           const firstRange = firstLoops[0];
           const inFirst = cur && cur.b >= firstRange.a && cur.b <= firstRange.b;
           const pastFirst = !cur ? s >= sc.tk.end : cur.b > firstRange.b;
@@ -313,7 +314,7 @@
             f.lab.loop = { text, b: cur.b, op: 1 };
           }
         } else if (med) {
-          f.sub = NAR.step2; chip("estimate of the clean image");
+          f.sub = NAR.step2; chip(L.estimate);
           if (cur && cur.R > 1) f.lab.loop = { text: `runs ${times(cur.R)}`, b: cur.b, op: 1 };
         } else f.sub = sc.g.text;
         break;
@@ -327,10 +328,10 @@
         f.tile = isOut ? [XT(k - 1), null, 0] : [XT(k - 1), XT(k), ease(ramp(u, ...fadeAt))];
         f.arr = { in: [1, 0], out: [isOut ? (narr ? ramp(u, 0, 0.45) : ramp(u, 0, 0.6)) : 1, isOut ? 1 : 0], upd: [isOut ? 0 : narr ? ramp(u, 0, 0.4) : ramp(u, 0, 0.6), isOut ? 0 : 1] };
         if (narr) {
-          chip("estimate of the clean image", isOut ? ramp(u, 0.55, 0.75) : 1);
+          chip(L.estimate, isOut ? ramp(u, 0.55, 0.75) : 1);
           f.sub = isOut ? NAR.out : NAR.update;
-          if (!isOut) f.lab.tile = { text: "slightly less noisy", op: ramp(u, 0.45, 0.65) };
-        } else if (med) { f.sub = NAR.step2; chip("estimate of the clean image"); }
+          if (!isOut) f.lab.tile = { text: L.lessNoisy, op: ramp(u, 0.45, 0.65) };
+        } else if (med) { f.sub = NAR.step2; chip(L.estimate); }
         else f.sub = sc.g.text;
         break;
       }
@@ -341,7 +342,7 @@
         f.tile = [XT(T), null, 0];
         f.arr = { in: [1, 0], out: [1, 0], upd: [1, 0] };
         f.cmp = isF ? 0 : ease(ramp(u, 0, 0.3));
-        chip("final image", isF ? ramp(u, 0.1, 0.3) : 1 - ramp(u, 0, 0.15));
+        chip(L.final, isF ? ramp(u, 0.1, 0.3) : 1 - ramp(u, 0, 0.15));
         f.sub = isF ? NAR.final : NAR.compare;
         if (!isF) { f.lab.cmpL = { op: ramp(u, 0.25, 0.4) }; f.lab.cmpR = { op: ramp(u, 0.25, 0.4) }; }
         break;
@@ -357,7 +358,7 @@
     f.ch = k === 1 ? 2 : k === 2 ? 4 : 5;
     f.big = [X0(k), null, 0]; f.tile = [XT(k - 1), null, 0];
     const gs = rangesOf(k);
-    f.lab = { chip: { text: "estimate of the clean image", op: 1 }, tile: { text: k === 1 ? "random noise" : "noisy image", op: 1 }, blocks: { op: 1 }, adapter: { op: G.narrow ? 0 : 1 } };
+    f.lab = { chip: { text: L.estimate, op: 1 }, tile: { text: k === 1 ? L.noise : L.noisy, op: 1 }, blocks: { op: 1 }, adapter: { op: G.narrow ? 0 : 1 } };
     f.bracket = f.lab.blocks.op;
     if (gs.length) { f.lab.loop = { text: `${blocksText(gs.slice(0, 1))} ${gs[0].a === gs[0].b ? "runs" : "run"} ${times(gs[0].runs)} at this step`, b: gs[0].a, op: 1 }; }
     for (let b = 0; b < NB; b++) f.hits[b] = M[k - 1][b] > 1 ? M[k - 1][b] : 0;
@@ -523,7 +524,7 @@
     if (playing) { setPlaying(false); resume = false; }
     const items = TR.steps.map((s) => ({
       title: `PixelUMM + JELLO, step ${s.step} of ${T}`,
-      imgs: [{ src: s.x0, full: full(s.x0), label: "estimate of the clean image", ours: true }, { src: s.xt, full: full(s.xt), label: "noisy image after this step" }],
+      imgs: [{ src: s.x0, full: full(s.x0), label: L.estimate, ours: true }, { src: s.xt, full: full(s.xt), label: L.noisyAfterStep }],
       info,
     }));
     openViewer(items, Math.max(0, Math.min(T, f.k || 1) - 1));
@@ -616,4 +617,6 @@
   // debug hook for screenshots (read-only peek + seek)
   window.__tz = { total: TOTAL, chapters: CH.map((c, i) => ({ c, t0: chStart[i], t1: chEnd[i] })), seek: (x) => { if (!RM) { setPlaying(false); started = true; seek(x); } }, play: () => !RM && setPlaying(true), groups };
 
+  const capEl = $("#tz-cap");
+  if (capEl) { capEl.innerHTML = copy.teaser.caption; math(capEl); }
 })();

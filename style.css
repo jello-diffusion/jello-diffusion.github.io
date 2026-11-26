@@ -25,7 +25,6 @@
   --measure: 40rem;
   --wide: clamp(70rem, 78vw, 80rem);
   --intro: 76rem;
-  --stepper: 80rem;
   --rail-w: 12rem;
   --gutter: clamp(1rem, 2.25vw, 2.25rem);
 }
@@ -85,16 +84,6 @@ main { padding: 0 0 40px; container: page / inline-size; }
 .part, .bibfoot { padding-inline: var(--gutter); }
 .column { max-width: var(--measure); margin-left: auto; margin-right: auto; }
 .wide { max-width: var(--wide); margin-left: auto; margin-right: auto; }
-.stepper-wide { max-width: var(--stepper); margin: 24px auto 0; }
-/* Reserve room for widgets while their scripts load near the viewport. */
-#stepper[data-pending] { min-height: 750px; }
-#sx[data-pending] { min-height: 700px; }
-#pareto[data-pending] { min-height: 560px; }
-@media (width <= 860px) {
-  #stepper[data-pending] { min-height: 1500px; }
-  #sx[data-pending] { min-height: 1060px; }
-  #pareto[data-pending] { min-height: 580px; }
-}
 h2 {
   font-size: 28px; line-height: 1.2; font-weight: 600; margin: 96px 0 18px; letter-spacing: -0.008em;
   font-variation-settings: "opsz" 36; text-wrap: balance;
@@ -119,6 +108,8 @@ p { margin: 0 0 1em; }
 }
 .abs-col h2 { margin: 0 0 18px; }
 .abs { font-size: 18.5px; margin: 0; }
+.abs p { margin: 0 0 14px; }
+.abs p:last-child { margin-bottom: 0; }
 .intro-teaser { width: 100%; max-width: var(--measure); min-width: 0; margin-inline: auto; }
 .teaser { margin: 0; }
 
@@ -356,6 +347,10 @@ svg.pareto:focus-visible { outline: 2px solid var(--green-ink); outline-offset: 
 .dims-mn { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px 12px; }
 .dims-mn > span:empty { display: none; }
 .dims-h { margin-top: 0; }
+.dims-sub { margin-top: 56px; }
+.dims-sub .dims-pick { margin-top: 4px; }
+.dims-q p, .lede-block p { margin: 0 0 12px; }
+.lede-block { margin-bottom: 24px; }
 .dc-svg { display: block; width: 100%; }
 .dc-label { font-family: var(--sans); font-size: 13px; fill: var(--ink); }
 .dc-group { font-family: var(--sans); font-size: 13px; font-weight: 600; fill: var(--ink); }
@@ -423,7 +418,7 @@ dialog::backdrop { background: rgba(23,37,45,.55); }
 .strip { display: none; }
 @media (min-width: 90rem) {
   body {
-    --page-max: calc(var(--rail-w) + var(--stepper) + 2 * var(--gutter));
+    --page-max: calc(var(--rail-w) + 80rem + 2 * var(--gutter));
     max-width: var(--page-max); margin-inline: auto; padding-inline-start: var(--rail-w);
   }
   .rail {

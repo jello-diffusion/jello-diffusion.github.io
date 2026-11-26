@@ -1,32 +1,42 @@
-// Interactive results charts and sortable benchmark tables.
+// Results: Pareto explorer (01 format, line labels, nearest-point hover), web-native tables by backbone (video table
+// under the videos), and "what JELLO adds" dimension charts at the end of the results.
 (() => {
-  const { P, D, $, S, H, sent, math, tip, seg, tabs, parseTable, plainMethod, expandInto, EXPAND, esc, secHead, plain, bbSort, whenNear } = JC;
+  const { P, D, copy, $, $$, S, H, findSec, sent, math, citeCards, tip, seg, tabs, parseTable, plainMethod, expandInto, EXPAND, esc, secHead, plain, bbSort } = JC;
 
   const TB = { t1: parseTable("tab:scale-rae-main"), t2: parseTable("tab:pixel-main"), t3: parseTable("tab:pixelumm_vbench") };
+  // text: content/06-results.md
+  const R = copy.results, CAPTION = { "tab:pixelumm_vbench": R.videoTableCaption };
   const bbShort = (g) => g.replace(/\s*\(?512\s*px\)?/, "").replace("Scale-RAE DiT-", "Scale-RAE ").replace(" SigLIP2-B", "").replace(" B/16", "");
   const colIdx = (T, name) => T.cols.findIndex((c) => c.name.startsWith(name));
 
-  // ================================================================== what JELLO adds: paired dimension charts
-  function dims() {
+  // ================================================================== what learned loops contribute: one subsection per comparison,
+  // each with its own heading, text (content/06-results.md, "## comparisons") and paired dimension chart.
+  const MET_T = [{ name: "DPG", key: "DPG", dp: 2 }, { name: "HPSv3", key: "HPSv3", dp: 2 }, { name: "PickScore", key: "PickScore", dp: 2 }, { name: "ImageReward", key: "ImageReward", dp: 3 }];
+  const MET_P = [{ name: "DPG-Bench", key: "dpg", dp: 2 }, { name: "HPSv3", key: "hpsv3", dp: 2 }, { name: "GenEval 2 AM", key: "g2am", dp: 3 }];
+  const CMP = [
+    { key: "abl", a: "Adapters only", b: "JELLO",
+      test: [(r) => /^Adapters only/.test(plainMethod(r.method)), (r) => /^JELLO,/.test(plainMethod(r.method))] },
+    { key: "eam", a: "EAM", b: "EAM + JELLO",
+      test: [(r) => /^EAM,/.test(plainMethod(r.method)), (r) => /^EAM\s*\+\s*JELLO/.test(plainMethod(r.method))] },
+    { key: "tts", a: "No loop + TTS", b: "JELLO + TTS" },
+  ];
+  (function dims() {
     const host = $("#dims");
-    const CMP = [
-      { key: "abl", label: "Adapters only → JELLO", sec: "sec:exp:ablation", quote: () => sent("sec:exp:ablation", 0, "At slightly lower compute"), a: "Adapters only", b: "JELLO",
-        test: [(r) => /^Adapters only/.test(plainMethod(r.method)), (r) => /^JELLO,/.test(plainMethod(r.method))] },
-      { key: "eam", label: "EAM → EAM + JELLO", sec: "sec:exp:eam", quote: () => sent("sec:exp:eam", 1, "At equal or fewer block calls"), a: "EAM", b: "EAM + JELLO",
-        test: [(r) => /^EAM,/.test(plainMethod(r.method)), (r) => /^EAM\s*\+\s*JELLO/.test(plainMethod(r.method))] },
-      { key: "tts", label: "TTS: no loop → JELLO", sec: "sec:exp:tts", quote: () => sent("sec:exp:tts", 0, "Across all five backbones, combining JELLO"), a: "No loop + TTS", b: "JELLO + TTS" },
-    ];
-    const MET_T = [{ name: "DPG", key: "DPG", dp: 2 }, { name: "HPSv3", key: "HPSv3", dp: 2 }, { name: "PickScore", key: "PickScore", dp: 2 }, { name: "ImageReward", key: "ImageReward", dp: 3 }];
-    const MET_P = [{ name: "DPG-Bench", key: "dpg", dp: 2 }, { name: "HPSv3", key: "hpsv3", dp: 2 }, { name: "GenEval 2 AM", key: "g2am", dp: 3 }];
-    const st = { c: "abl", m: 0, n: 4 };
-    host.innerHTML = `<div class="dims-pick"><span class="dims-c"></span><span class="dims-mn"><span class="dims-m"></span><span class="dims-n"></span></span></div>
-      <div class="column"><h4 class="dims-h"></h4><p class="lede dims-q"></p></div>
+    host.innerHTML = `<div class="column lede-block">${JC.paras(R.dimensionsIntroduction)}</div>`;
+    CMP.forEach((c) => comparison(c, H("div", { class: "dims-sub", id: `adds-${c.key}` }, "", host)));
+    math(host);
+  })();
+  function comparison(c, host) {
+    const text = R.comparisons[c.key], mets = c.key === "tts" ? MET_P : MET_T;
+    const st = { m: 0, n: 4 };
+    host.innerHTML = `<div class="column"><h4 class="dims-h">${text.heading}</h4><div class="dims-q">${JC.paras(text.text)}</div></div>
+      <div class="dims-pick"><span class="dims-mn"><span class="dims-m"></span><span class="dims-n"></span></span></div>
       <div class="chart-box"><div class="ctl-row"><button type="button" class="chart-x" aria-label="Expand chart">${EXPAND}</button></div>
       <div class="dc"></div></div>`;
-    const ctlC = $(".dims-c", host), ctlM = $(".dims-m", host), ctlN = $(".dims-n", host), canvas = $(".dc", host);
-    seg(ctlC, CMP.map((c) => ({ value: c.key, label: c.label })), st.c, (v) => { st.c = v; st.m = 0; frame(); }, "Comparison");
+    const ctlM = $(".dims-m", host), ctlN = $(".dims-n", host), canvas = $(".dc", host);
+    seg(ctlM, mets.map((m, i) => ({ value: i, label: m.name })), st.m, (v) => { st.m = v; draw(); }, "Metric");
+    if (c.key === "tts") seg(ctlN, [2, 4].map((n) => ({ value: n, label: `${n} particles` })), st.n, (v) => { st.n = v; draw(); }, "Particles");
     function rows() {
-      const c = CMP.find((x) => x.key === st.c);
       if (c.key === "tts") {
         const met = MET_P[st.m], samplers = [["bon", "Best-of-N"], ["psp", "PSP"], ["glass", "GLASS + FKS"]];
         return bbSort(Object.entries(D.paretoByBackbone), (e) => e[0]).flatMap(([bb, pts]) => samplers.map(([s, sn]) => {
@@ -44,18 +54,8 @@
       }
       return bbSort(out, (r) => r.label);
     }
-    function frame() {
-      const c = CMP.find((x) => x.key === st.c);
-      $(".dims-h", host).textContent = secHead(c.sec);
-      const q = $(".dims-q", host); q.innerHTML = plain(c.quote()); math(q);
-      ctlM.innerHTML = ""; ctlN.innerHTML = "";
-      const mets = c.key === "tts" ? MET_P : MET_T;
-      seg(ctlM, mets.map((m, i) => ({ value: i, label: m.name })), st.m, (v) => { st.m = v; draw(); }, "Metric");
-      if (c.key === "tts") seg(ctlN, [2, 4].map((n) => ({ value: n, label: `${n} particles` })), st.n, (v) => { st.n = v; draw(); }, "Particles");
-      draw();
-    }
     function draw(target = canvas, big = false) {
-      const c = CMP.find((x) => x.key === st.c), met = (c.key === "tts" ? MET_P : MET_T)[st.m], rs = rows();
+      const met = mets[st.m], rs = rows();
       const W = Math.max(300, target.clientWidth), small = W < 560, rh = big ? 36 : 30;
       const groups = [...new Set(rs.map((r) => r.group))].filter(Boolean), gh = groups.length ? 24 : 0;
       const lw = small ? 112 : 150, rw = small ? 0 : 132, m = { t: 30, b: 34 };
@@ -93,20 +93,16 @@
         y += rh;
       }
     }
-    $(".chart-x", host).addEventListener("click", () => expandInto(esc($("#h-adds").textContent), $(".chart-box", host)));
-    frame();
-    let width = canvas.clientWidth;
-    new ResizeObserver(([entry]) => {
-      if (entry.contentRect.width === width) return;
-      width = entry.contentRect.width;
-      draw();
-    }).observe(canvas);
+    $(".chart-x", host).addEventListener("click", () => expandInto(text.heading, $(".chart-box", host)));
+    new ResizeObserver(() => draw()).observe(canvas);
+    draw();
   }
 
   // ================================================================== Pareto explorer, round-1 01 format:
   // backbone switch left, metric switch top right, frontier lines labelled at their ends, nearest-point hover.
-  function pareto() {
-    const fig5 = P.floats["fig:backbones"];
+  (function pareto() {
+    $("#h-pareto").innerHTML = copy.results.heading;
+    const xp = $("#x-pareto"); xp.innerHTML = JC.paras(copy.results.tradeOffIntroduction); math(xp);
     const BACKBONES = bbSort(Object.keys(D.paretoByBackbone));
     const METRICS = [{ k: "dpg", name: "DPG-Bench" }, { k: "hpsv3", name: "HPSv3" }, { k: "g2am", name: "GenEval 2 AM" }];
     const GROUPS = [
@@ -127,8 +123,7 @@
       <div class="pb-controls"><span class="pb-bb"></span><span class="pb-metric"></span></div>
       <div class="pb-chart"><svg class="pareto" tabindex="0" role="img"></svg><button type="button" class="chart-x" aria-label="Expand chart">${EXPAND}</button></div>
       <div class="legend" aria-label="Method families"></div>
-      ${fig5.caption.includes("Each line is one method family’s Pareto frontier; faded dots are dominated.")
-        ? '<p class="chart-note">Each line is one method family’s Pareto frontier; faded dots are dominated.</p>' : ""}</div>`;
+      <p class="chart-note">${R.tradeOffNote}</p></div>`;
     const box = $(".pareto-box", host), svgEl = $("svg.pareto", host), chartBox = $(".pb-chart", host);
     seg($(".pb-bb", host), BACKBONES.map((b) => ({ value: b, label: esc(b) })), st.bb, (v) => { st.bb = v; draw(); }, "Backbone");
     seg($(".pb-metric", host), METRICS.map((m) => ({ value: m.k, label: m.name })), st.metric, (v) => { st.metric = v; draw(); }, "Metric");
@@ -164,7 +159,7 @@
       svg.append("line").attr("class", "axis").attr("x1", m.l).attr("x2", W - m.r).attr("y1", Hh - m.b).attr("y2", Hh - m.b);
       svg.append("line").attr("class", "axis").attr("x1", m.l).attr("x2", m.l).attr("y1", m.t).attr("y2", Hh - m.b);
       const mname = METRICS.find((x) => x.k === st.metric).name;
-      svg.append("text").attr("class", "alabel").attr("x", (m.l + W - m.r) / 2).attr("y", Hh - 8).attr("text-anchor", "middle").text("Compute per image (TMACs, log scale) ↓");
+      svg.append("text").attr("class", "alabel").attr("x", (m.l + W - m.r) / 2).attr("y", Hh - 8).attr("text-anchor", "middle").text(R.tradeOffAxis);
       svg.append("text").attr("class", "alabel").attr("transform", `translate(14,${(m.t + Hh - m.b) / 2}) rotate(-90)`).attr("text-anchor", "middle").text(mname + " ↑");
       svgEl.setAttribute("aria-label", `${mname} versus compute on ${st.bb}`);
       const plot = svg.append("g");
@@ -215,31 +210,24 @@
       svgEl.onkeydown = (e) => {
         if (!["ArrowRight", "ArrowLeft", "Escape"].includes(e.key)) return;
         e.preventDefault();
-        if (e.key === "Escape" || !seq.length) { k = -1; return hide(); }
+        if (e.key === "Escape") { k = -1; return hide(); }
         k = e.key === "ArrowRight" ? (k + 1) % seq.length : (k - 1 + seq.length) % seq.length;
         show(seq[k]);
       };
       svgEl.onblur = hide;
-      svgEl.onclick = () => { if (!box.classList.contains("in-dlg")) expandInto(`${esc($("#h-pareto").textContent)}: ${esc(st.bb)}`, box); };
+      svgEl.onclick = () => { if (!box.classList.contains("in-dlg")) expandInto(`${esc(copy.results.heading)}: ${esc(st.bb)}`, box); };
     }
-    $(".chart-x", host).addEventListener("click", (e) => { e.stopPropagation(); if (!box.classList.contains("in-dlg")) expandInto(esc($("#h-pareto").textContent), box); });
+    $(".chart-x", host).addEventListener("click", (e) => { e.stopPropagation(); if (!box.classList.contains("in-dlg")) expandInto(esc(copy.results.heading), box); });
+    new ResizeObserver(draw).observe(chartBox);
     draw();
-    let width = chartBox.clientWidth;
-    new ResizeObserver(() => {
-      if (chartBox.clientWidth === width) return;
-      width = chartBox.clientWidth;
-      draw();
-    }).observe(chartBox);
-  }
+  })();
 
-  // Sortable tables with backbone tabs and changes relative to the no-loop baseline.
-  function table(host, views) {
+  // ================================================================== tables, round-1 01 format: one tab per backbone, rows grouped by
+  // training, greyed "Paper order" button that wakes up once a column is sorted, "change vs. no loop". No bars.
+  function table(host, views, { caption = true } = {}) {
     const st = { v: 0, sort: null, delta: false };
-    host.innerHTML = `${views.length > 1 ? `<div class="tb-head"></div>` : ""}<p class="tbl-cap"></p>
-      <div class="tb-tools">
-        <label class="switch"><input type="checkbox" class="dl"> Show change vs. no loop</label>
-        <button type="button" class="tbl-reset" disabled>Reset to Paper order</button>
-      </div>
+    host.innerHTML = `${views.length > 1 ? `<div class="tb-head"></div>` : ""}${caption ? `<p class="tbl-cap"></p>` : ""}
+      <div class="tb-tools"><label class="switch"><input type="checkbox" class="dl"> ${R.tableLabels.changeVsNoLoop}</label><button type="button" class="tbl-reset" disabled>${R.tableLabels.paperOrder}</button></div>
       <div class="tbl-scroll"><table class="wt"></table></div>`;
     if (views.length > 1) tabs($(".tb-head", host), views.map((v, i) => ({ value: i, label: esc(v.name) })), 0, (i) => { st.v = i; st.sort = null; render(); }, "Backbone");
     const tbl = $("table", host), cap = $(".tbl-cap", host), reset = $(".tbl-reset", host);
@@ -248,7 +236,7 @@
     const decimals = (html) => { const t = html.replace(/<[^>]+>/g, "").trim(); const i = t.indexOf("."); return i < 0 ? 0 : t.length - i - 1; };
     function render() {
       const V = views[st.v], T = V.T;
-      cap.innerHTML = plain(T.f.caption);
+      if (cap) cap.innerHTML = CAPTION[T.ref];
       const grouped = !st.sort && V.rows[0].tr != null;
       const geIdx = T.sup ? T.cols.length - 2 : -1;
       const th = (c, j) => {
@@ -289,26 +277,9 @@
     });
     render();
   }
-  const paretoHost = $("#pareto");
-  paretoHost.dataset.pending = "";
-  whenNear($("#results"), () => {
-    const script = document.createElement("script");
-    script.src = "https://cdn.jsdelivr.net/npm/d3@7.9.0/dist/d3.min.js";
-    script.integrity = "sha384-CjloA8y00+1SDAUkjs099PVfnY2KmDC2BZnws9kh8D/lX1s46w6EPhpXdqMfjK6i";
-    script.crossOrigin = "anonymous";
-    script.onload = () => {
-      pareto();
-      dims();
-      delete paretoHost.dataset.pending;
-    };
-    script.onerror = () => {
-      paretoHost.textContent = "The charts could not load. The benchmark tables are below.";
-      delete paretoHost.dataset.pending;
-    };
-    document.head.append(script);
-  }, "560px 0px");
-
   const byBackbone = bbSort([TB.t1, TB.t2].flatMap((T) => [...new Set(T.rows.map((r) => r.bb))].map((bb) => ({ T, name: bb, rows: T.rows.filter((r) => r.bb === bb) }))), (v) => v.name);
-  table($("#tbl"), byBackbone);
+  $("#h-tables").innerHTML = R.tablesHeading;
+  $("#x-tables").innerHTML = JC.paras(R.tablesIntroduction); math($("#x-tables"));
+  table($("#tbl"), byBackbone, { caption: false });
   table($("#tbl3"), [{ T: TB.t3, name: "Video", rows: TB.t3.rows }]);
 })();

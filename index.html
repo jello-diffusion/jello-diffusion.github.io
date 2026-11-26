@@ -49,45 +49,28 @@
 <link rel="stylesheet" href="css/schedules.css">
 </head>
 <body>
-<a class="skip" href="#abstract">Skip to the abstract</a>
+<a class="skip" href="#abstract">Skip to the overview</a>
 
 <div class="strip">
   <button class="strip-btn" type="button" aria-expanded="false" aria-controls="rail">
     <span class="strip-blocks" aria-hidden="true"></span>
-    <span class="strip-cur">Title</span>
+    <span class="strip-cur"></span>
   </button>
 </div>
 <nav class="rail" id="rail" aria-label="Sections">
   <a class="rail-head" href="#top">JELLO</a>
-  <ol id="rail-list">
-    <li><a class="blk" href="#top"><span class="box" aria-hidden="true"></span><span class="lbl">Title</span></a></li>
-    <li><a class="blk" href="#abstract"><span class="box" aria-hidden="true"></span><span class="lbl">Abstract</span></a></li>
-    <li><a class="blk" href="#qualitative"><span class="box" aria-hidden="true"></span><span class="lbl">Samples</span></a></li>
-    <li><a class="blk" href="#method"><span class="box" aria-hidden="true"></span><span class="lbl">Method</span></a></li>
-    <li class="sub"><a class="blk" href="#alg:jello"><span class="box" aria-hidden="true"></span><span class="lbl">Algorithm</span></a></li>
-    <li><a class="blk" href="#results"><span class="box" aria-hidden="true"></span><span class="lbl">Pareto Frontier</span></a></li>
-    <li class="sub"><a class="blk" href="#tables"><span class="box" aria-hidden="true"></span><span class="lbl">Tables</span></a></li>
-    <li class="sub"><a class="blk" href="#gallery"><span class="box" aria-hidden="true"></span><span class="lbl">More samples</span></a></li>
-    <li class="sub"><a class="blk" href="#sec:exp:video"><span class="box" aria-hidden="true"></span><span class="lbl">Videos</span></a></li>
-    <li class="sub"><a class="blk" href="#adds"><span class="box" aria-hidden="true"></span><span class="lbl">Learned loops</span></a></li>
-    <li><a class="blk" href="#schedules"><span class="box" aria-hidden="true"></span><span class="lbl">Schedules</span></a></li>
-    <li><a class="blk" href="#bibtex"><span class="box" aria-hidden="true"></span><span class="lbl">BibTeX</span></a></li>
-  </ol>
+  <ol id="rail-list"></ol>
 </nav>
 
 <header class="masthead" id="top">
-  <h1 class="title"><span class="title-short">JELLO<span class="sr">:</span></span> <span class="title-long">Learning to Loop Diffusion Transformers for Reward Alignment</span></h1>
-  <p class="expansion">Jointly Evolving Loops via Lamarckian Optimization</p>
-  <p class="authors">
-    Leo Zhu,
-    <a href="https://abhinavsh.info/">Abhinav Shrivastava</a>,
-    <a href="https://www.aniaggarwal.com/">Anirud Aggarwal</a>
-  </p>
+  <h1 class="title"><span class="title-short" id="t-short"></span><span class="title-long" id="t-long"></span></h1>
+  <p class="expansion" id="t-exp"></p>
+  <p class="authors"><a href="https://leo-lj-zhu.github.io/">Leo Zhu</a>, Abhinav Shrivastava, Anirud Aggarwal</p>
   <p class="venue">Preprint</p>
   <ul class="links">
-    <li><button class="btn" type="button" disabled><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M4 1.5h5.5L13 5v9.5H4z M9.5 1.5V5H13" /></svg>Paper</button></li>
-    <li><button class="btn" type="button" disabled><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3 3.5h7.5v11H3z M5.5 1.5H13v11" /></svg>Supplement</button></li>
-    <li><button class="btn" type="button" disabled><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M5.5 4 1.5 8l4 4 M10.5 4l4 4-4 4" /></svg>Code</button></li>
+    <li><a class="btn" data-link="paper" href="#"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M4 1.5h5.5L13 5v9.5H4z M9.5 1.5V5H13" /></svg>Paper</a></li>
+    <li><a class="btn" data-link="supplement" href="#"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3 3.5h7.5v11H3z M5.5 1.5H13v11" /></svg>Supplement</a></li>
+    <li><a class="btn" data-link="code" href="#"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M5.5 4 1.5 8l4 4 M10.5 4l4 4-4 4" /></svg>Code</a></li>
     <li><a class="btn" href="#bibtex"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M5 3.5c-2 0-2 1-2 2.25S2 8 1.5 8c.5 0 1.5.5 1.5 2.25S3 12.5 5 12.5 M11 3.5c2 0 2 1 2 2.25S14 8 14.5 8c-.5 0-1.5.5-1.5 2.25s0 2.25-2 2.25" /></svg>BibTeX</a></li>
   </ul>
 </header>
@@ -96,23 +79,8 @@
   <!-- Abstract and forward-pass teaser -->
   <div class="intro" id="abstract">
     <section class="abs-col" aria-labelledby="h-abs">
-      <h2 id="h-abs">Abstract</h2>
-      <p class="abs" id="abs">
-        Diffusion transformers (DiTs) generate images and videos by spending test-time compute on iterative denoising, yet
-        execute each transformer block only once per denoising step. Recent work loops DiT blocks to increase effective
-        depth without adding parameters, but relies on hand-crafted loop schedules at inference or requires training from
-        scratch with fixed loops. Learning to loop a pretrained DiT poses a joint optimization problem: deciding which
-        blocks to repeat, when, and how often, while adapting weights not trained to loop. We introduce <span
-        class="c-jello"><strong>JELLO (Jointly Evolving Loops via Lamarckian Optimization)</strong></span>, which couples
-        evolutionary search over loop schedules with lightweight adapter training, with offspring inheriting their parents’
-        adapted weights. We use JELLO to align pretrained DiTs with human preference proxies, improving visual quality and
-        reducing artifacts and compositional errors. Across five latent- and pixel-space backbones, JELLO improves
-        preference scores and prompt following; on Scale-RAE DiT-9.8B, it outscores Loop Guidance on DPG-Bench (83.85 vs.
-        82.55) with 75% less inference compute. JELLO likewise outscores every test-time scaling (TTS) sampler on DPG-Bench
-        with up to 5× less compute on four of five backbones. Learned schedules also compose with reward fine-tuning and
-        test-time scaling, and transfer zero-shot to video generation on PixelUMM, establishing looping as a learnable axis
-        of computation even in DiTs never trained to loop.
-      </p>
+      <h2 id="h-abs"></h2>
+      <div class="abs" id="abs"></div>
     </section>
     <section class="intro-teaser" id="teaser" aria-label="Forward pass">
       <figure class="teaser" id="fig:teaser">
@@ -129,77 +97,59 @@
             <div class="tz-ctl"></div>
           </div>
         </div>
-        <figcaption id="tz-cap">
-          <strong>JELLO learns to loop PixelUMM’s DiT blocks.</strong> At each denoising step, JELLO repeats the forward pass
-          of a DiT block <span class="c-jello">× <i>N</i> times</span> based on a learned schedule. Each of PixelUMM’s 36
-          <span class="c-muted">pretrained DiT block weights</span> is merged with a <span class="c-adapter">lightweight
-          adapter</span> learned by JELLO alongside the loop schedule.
-        </figcaption>
+        <figcaption id="tz-cap"></figcaption>
       </figure>
     </section>
   </div>
 
-  <!-- Qualitative comparisons -->
+  <!-- qualitative pairs, laid out as round-1 01 does its gallery -->
   <section class="part" id="qualitative">
-    <h2 class="column" id="h-qual">Qualitative results</h2>
+    <h2 class="column" id="h-qual"></h2>
     <div class="q4-tabs-wrap"><div class="seg-ctl q4-tabs" role="group" aria-label="Backbone" id="q4-tabs"></div></div>
     <div class="q4-grid" id="q4-grid"></div>
-    <p class="column q4-cap" id="q4-cap">
-      Each two-image pair shares a prompt and seed. Each column compares a no-loop baseline with its JELLO-adapted
-      counterpart. JELLO improves structural coherence, reducing extra faces and malformed objects, while enhancing color
-      vibrancy, lighting, and fine detail. For example, JELLO reduces grain in PixelUMM + EAM and removes extra faces in
-      Scale-RAE + EAM and RAEv2 + EAM. In MiniT2I and RAEv2, JELLO improves composition significantly, and demonstrates
-      reduced blurring throughout. Top-left corner denotes DiT block calls per image (summed over <i>n</i> = 4 particles
-      for PSP).
-    </p>
+    <p class="column q4-cap" id="q4-cap"></p>
   </section>
 
   <section class="part" id="method">
     <div class="column">
-      <h2 id="h-method">Method</h2>
-      <p class="lede" id="x-method">
-        Rather than prescribing a fixed looping strategy, JELLO searches over the denoising process, finding
-        Pareto-efficient placements of loops across steps, blocks, and their repetition counts. Through this, JELLO learns
-        where, when, and how often to loop transformer blocks, while adapting pretrained weights to the resulting schedule.
-        <span id="x-select">JELLO uses the NSGA-II algorithm to learn loop schedules. Each generation, candidates get
-        placed on a pareto frontier of compute and image quality, and produce offspring via crossover and mutation.</span>
-      </p>
+      <h2 id="h-method"></h2>
+      <div id="x-method"></div>
     </div>
 
-    <div class="stepper-wide" id="alg:jello">
+    <div class="column sec-sub" id="alg:jello">
+      <h3 class="column" id="h-search"></h3>
+      <div class="column"><p class="lede" id="x-select"></p></div>
       <div class="stepper" id="stepper"></div>
-      <div class="xo-open" hidden>
-        <button class="btn" type="button" id="xo-btn"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M2 3.5h4l4 9h4 M2 12.5h4l1.6-3.6 M10 3.5h4 M12 1.5l2 2-2 2 M12 10.5l2 2-2 2" /></svg>Try crossover and mutation</button>
+      <div id="evo" hidden></div>
+      <div class="xo-open">
+        <button class="btn" type="button" id="xo-btn"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M2 3.5h4l4 9h4 M2 12.5h4l1.6-3.6 M10 3.5h4 M12 1.5l2 2-2 2 M12 10.5l2 2-2 2" /></svg><span id="xo-label">Try crossover and mutation</span></button>
       </div>
+      <div id="alg-paper" hidden></div>
     </div>
   </section>
 
   <section class="part" id="results" aria-labelledby="h-pareto">
     <div class="wide sec-sub" id="fig:backbones">
-      <h2 class="column" id="h-pareto">Pareto Frontier</h2>
-      <div class="column"><p class="lede" id="x-pareto">JELLO improves DPG-Bench and PickScore over hand-crafted looping methods on all three RAE backbones.</p></div>
+      <h2 class="column" id="h-pareto"></h2>
+      <div class="column lede-block" id="x-pareto"></div>
       <div id="pareto"></div>
     </div>
 
     <div class="wide sec-sub" id="tables">
-      <h2 class="column">Tables</h2>
+      <h3 class="column" id="h-tables"></h3>
+      <div class="column lede-block" id="x-tables"></div>
       <div id="tbl"></div>
     </div>
 
     <div class="wide sec-sub" id="gallery">
-      <h3 class="column" id="h-gal">Qualitative samples over uncurated prompts, with zoomed in details</h3>
+      <h3 class="column" id="h-gal"></h3>
+      <div class="column lede-block" id="x-gal"></div>
       <div id="gal"></div>
     </div>
 
     <div class="wide sec-sub" id="sec:exp:video">
-      <h3 class="column" id="h-video">Zero-shot transfer from images to video</h3>
-      <div class="column">
-        <p class="lede" id="x-video">
-          Compared with a 32-step no-loop baseline (1152 block calls, 2.5% more than JELLO), JELLO improves subject
-          consistency by 1.46 points, aesthetic quality by 1.74, and imaging quality by 3.65, while reducing dynamic degree
-          by 7.78. Overall VBench increases from 81.92 to 82.29.
-        </p>
-      </div>
+      <h3 class="column" id="h-video"></h3>
+      <div class="column lede-block" id="x-video"></div>
       <div id="vid"></div>
       <div class="tbl3" id="tab:pixelumm_vbench">
         <div id="tbl3"></div>
@@ -207,15 +157,15 @@
     </div>
 
     <div class="wide sec-sub" id="adds">
-      <h3 class="column" id="h-adds">What do learned loops contribute?</h3>
+      <h3 class="column" id="h-adds"></h3>
       <div id="dims"></div>
     </div>
   </section>
 
   <section class="part" id="schedules">
     <div class="column">
-      <h2 id="h-sched">Loop schedules</h2>
-      <p class="lede" id="x-pattern">Learned loop schedules differ across backbones, and interact with learned adapters</p>
+      <h2 id="h-sched"></h2>
+      <p class="lede" id="x-pattern"></p>
     </div>
     <div class="wide sub-tight">
       <div id="sx"></div>
@@ -224,15 +174,10 @@
 
   <footer class="bibfoot" id="bibtex">
     <div class="foot-c">
-      <div><h2>BibTeX</h2><div class="acts"><button class="btn btn-small" type="button" id="bib-copy" hidden>Copy</button><a class="btn btn-small" id="bib-dl" href="jello.bib" download>Download .bib</a></div></div>
+      <div><h2>BibTeX</h2><div class="acts"><button class="btn btn-small" type="button" id="bib-copy">Copy</button><a class="btn btn-small" id="bib-dl" download="jello.bib" href="#">Download .bib</a></div></div>
       <div>
-        <div class="click-copy" id="bib-block"><pre id="bib-code">@article{zhu2026jello,
-  title   = {JELLO: Learning to Loop Diffusion Transformers for Reward Alignment},
-  author  = {Zhu, Leo and Shrivastava, Abhinav and Aggarwal, Anirud},
-  journal = {arXiv preprint arXiv:XXXX.XXXXX},
-  year    = {2026}
-}</pre><span class="hint" id="bib-hint" aria-hidden="true">Click to copy</span></div>
-        <p class="bib-note">Placeholder entry: the final BibTeX awaits the arXiv paper.</p>
+        <div class="click-copy" id="bib-block" tabindex="0" role="button" aria-label="Copy BibTeX"><pre id="bib-code"></pre><span class="hint" id="bib-hint">Click to copy</span></div>
+        <p class="bib-note"></p>
       </div>
     </div>
     <span class="sr" aria-live="polite" id="live"></span>
@@ -247,15 +192,13 @@
 <div class="tip" id="tip" role="tooltip" hidden></div>
 <div class="gcard" id="gcard" role="tooltip"></div>
 
-<script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.js" integrity="sha384-7zkQWkzuo3B5mTepMUcHkMB5jZaolc2xDwL6VFqjFALcbeS9Ggm/Yr2r3Dy4lfFg" crossorigin="anonymous"></script>
-<script defer src="shared/paper.js"></script>
-<script defer src="shared/data.js"></script>
-<script defer src="shared/supp.js"></script>
-<script defer src="shared/paper-kit.js"></script>
-<script defer src="site-copy.js"></script>
-<script defer src="js/common.js"></script>
-<script defer src="js/teaser.js"></script>
-<script defer src="js/results.js"></script>
-<script defer src="js/media.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.js" integrity="sha384-7zkQWkzuo3B5mTepMUcHkMB5jZaolc2xDwL6VFqjFALcbeS9Ggm/Yr2r3Dy4lfFg" crossorigin="anonymous"></script>
+<script src="https://cdn.jsdelivr.net/npm/d3@7.9.0/dist/d3.min.js" integrity="sha384-CjloA8y00+1SDAUkjs099PVfnY2KmDC2BZnws9kh8D/lX1s46w6EPhpXdqMfjK6i" crossorigin="anonymous"></script>
+<script src="shared/paper.js"></script>
+<script src="shared/data.js"></script>
+<script src="shared/supp.js"></script>
+<script src="shared/paper-kit.js"></script>
+<!-- Page text lives in content/*.md; js/copy.js loads it, then runs these scripts in order. -->
+<script src="js/copy.js" data-scripts="js/common.js js/teaser.js js/method.js js/results.js js/media.js js/schedules.js"></script>
 </body>
 </html>

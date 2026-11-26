@@ -48,6 +48,7 @@
 .sx-wl { font: italic 500 13px var(--serif); color: #5b21b6; }
 .sx-pop-w { display: block; }
 .sx-pop-w i { display: inline-block; width: 14px; height: 6px; border-radius: 1px; margin-right: 7px; vertical-align: 3px; }
+.sx-pop-n { display: block; margin-top: 6px; color: var(--sx-ink2); font-size: 12.5px; }
 
 /* legend + readout */
 .sx-key { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 14px; margin: 4px 0 0; font-size: 13px; color: var(--sx-ink2); }

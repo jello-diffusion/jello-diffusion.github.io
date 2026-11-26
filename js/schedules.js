@@ -7,7 +7,8 @@
 (() => {
   const host = document.getElementById("sx");
   if (!host || !window.JC) return;
-  const { D, S, H, adapted: A, tip } = JC;
+  const { D, S, H, adapted: A, tip, copy, formatCopy } = JC;
+  const SX = copy.schedules, PANEL = SX.panel, CH = SX.chart; // text: content/08-schedules.md
 
   const ORDER = ["PixelUMM", "MiniT2I", "Scale-RAE 2.4B", "Scale-RAE 9.8B", "RAEv2"];
   const FIRST = "PixelUMM";
@@ -17,13 +18,7 @@
   const VRAMP = [[0, [251, 249, 255]], [0.35, [205, 182, 248]], [0.72, [124, 58, 237]], [1, [59, 21, 128]]];
   const VBAR = "#a78bfa"; // weight bars at rest; the hovered bar turns deep violet
   const AXIS_MAX = [0.1, 0.2, 0.3, 0.4, 0.5, 0.6, 0.8, 1.0, 1.5, 2.0]; // % ends of the weight-bar axis, as the paper
-  // Supplement, "Learned schedules", verbatim ($+6\%$ rendered as +6%).
-  const RAE = "On the three RAE backbones the search loops long spans of the middle and late blocks during the first few steps, then mostly switches to loops of one or two blocks, which on Scale-RAE sit mainly at the last blocks.";
-  const QUOTE = {
-    "Scale-RAE 2.4B": RAE, "Scale-RAE 9.8B": RAE, RAEv2: RAE,
-    MiniT2I: "MiniT2I loops least (+6% block calls): a span of middle blocks at the first step, one block evaluated four times at the second step and another three times at the fourth, and loops of one or two blocks at five later steps.",
-    PixelUMM: "PixelUMM repeats one middle span over its first steps and moves most of its loops to early blocks in the last steps.",
-  };
+  const QUOTE = SX.summaries; // one paragraph per backbone
   const fmt = (n) => n.toLocaleString("en-US");
   const plural = (n, w) => `${n} ${w}${n === 1 ? "" : "s"}`;
   const rng = (a, b) => (a === b ? `${a}` : `${a}–${b}`);
@@ -108,7 +103,7 @@
       <div class="sx-tabs"></div>
       <div class="sx-body">
         <div class="sx-main">
-          <div class="sx-ctl"><span class="sx-ctl-l" id="sx-mode-l">View:</span></div>
+          <div class="sx-ctl"><span class="sx-ctl-l" id="sx-mode-l">${CH.view}</span></div>
           <div class="sx-wrap"><div class="sx-scroll"></div></div>
           <div class="sx-key" aria-hidden="true"></div>
           <p class="sx-read" aria-live="polite"></p>
@@ -116,13 +111,13 @@
         </div>
         <aside class="sx-side" aria-label="Schedule and adapter summary">
           <section class="sx-summary-loops">
-            <h3 class="sx-h">Loops</h3>
+            <h4 class="sx-h">${PANEL.loops}</h4>
             <dl class="sx-ledger"></dl>
             <ul class="sx-facts"></ul>
             <p class="sx-quote"></p>
           </section>
           <section class="sx-summary-adapter" hidden>
-            <h3 class="sx-h sx-h-ad">Adapters</h3>
+            <h4 class="sx-h sx-h-ad">${PANEL.adapters}</h4>
             <ul class="sx-facts sx-facts-ad"></ul>
           </section>
         </aside>
@@ -133,19 +128,19 @@
   let m = model(FIRST), mode = "loops", R = null, kcur = null, on = [], pinned = null;
 
   JC.tabs($(".sx-tabs"), ORDER.map((b) => ({ value: b, label: b })), FIRST, (v) => { m = model(v); kcur = null; build(); }, "Backbone");
-  const modeCtl = JC.seg($(".sx-ctl"), [{ value: "loops", label: "Loops" }, { value: "adapter", label: "Adapter effect" }], mode, (v) => { mode = v; tip.hide(); build(); }, "View");
+  const modeCtl = JC.seg($(".sx-ctl"), [{ value: "loops", label: CH.loopsView }, { value: "adapter", label: CH.adapterView }], mode, (v) => { mode = v; tip.hide(); build(); }, "View");
   modeCtl.el.setAttribute("aria-labelledby", "sx-mode-l");
 
   function key() {
     const k = $(".sx-key");
     if (mode === "loops") {
-      k.innerHTML = `<span class="sx-key-h">${A("Times a block runs at a step")}</span><span class="sx-key-sw">${[1, 2, 3, 4].map((r) => `<span class="sx-key-i"><i style="background:${FILL[r]}"></i>${r === 1 ? A("once") : `×${r}`}</span>`).join("")}</span>`;
+      k.innerHTML = `<span class="sx-key-h">${A(CH.loopsKey)}</span><span class="sx-key-sw">${[1, 2, 3, 4].map((r) => `<span class="sx-key-i"><i style="background:${FILL[r]}"></i>${r === 1 ? A(CH.once) : `×${r}`}</span>`).join("")}</span>`;
     } else {
       const ticks = [0.01, 0.03, 0.1, 0.3].filter((v) => Math.log10(v) >= dLo && Math.log10(v) <= dHi);
       const stops = VRAMP.map(([p, c]) => `rgb(${c.join(",")}) ${p * 100}%`).join(",");
-      k.innerHTML = `<span class="sx-key-h">Cells: how much a block’s output at that step changes when its adapter is removed</span>
+      k.innerHTML = `<span class="sx-key-h">${CH.adapterKey}</span>
         <span class="sx-grad"><i style="background:linear-gradient(90deg,${stops})"></i>${ticks.map((v) => `<b style="left:${dPos(v) * 100}%">${+(100 * v).toFixed(0)}%</b>`).join("")}</span>
-        <span class="sx-key-i"><i class="sx-ol"></i>outlined: the block loops at that step</span>`;
+        <span class="sx-key-i"><i class="sx-ol"></i>${CH.outlined}</span>`;
     }
   }
   // ---------------------------------------------------------------- side panel
@@ -163,12 +158,12 @@
     $(".sx-summary-loops").hidden = mode !== "loops";
     $(".sx-summary-adapter").hidden = mode !== "adapter";
     $(".sx-ledger").innerHTML = `
-      <div><dt>Denoising steps</dt><dd class="num">${T}</dd></div>
-      <div><dt>Blocks</dt><dd class="num">${B}</dd></div>
-      <div><dt>${A("Calls without loops")} <span class="sx-f">T × B</span></dt><dd class="num">${fmt(base)}</dd></div>
-      <div><dt>${A("Extra calls from loops")}</dt><dd class="num">+${fmt(extra)}</dd></div>
-      <div class="sx-tot"><dt>Block calls</dt><dd class="num">${fmt(calls)}</dd></div>
-      <div class="sx-pct"><dt>${A("Compute added by loops")}</dt><dd class="num">+${pct}%</dd></div>`;
+      <div><dt>${PANEL.steps}</dt><dd class="num">${T}</dd></div>
+      <div><dt>${PANEL.blocks}</dt><dd class="num">${B}</dd></div>
+      <div><dt>${A(PANEL.callsWithoutLoops)} <span class="sx-f">T × B</span></dt><dd class="num">${fmt(base)}</dd></div>
+      <div><dt>${A(PANEL.extraCalls)}</dt><dd class="num">+${fmt(extra)}</dd></div>
+      <div class="sx-tot"><dt>${PANEL.blockCalls}</dt><dd class="num">${fmt(calls)}</dd></div>
+      <div class="sx-pct"><dt>${A(PANEL.computeAdded)}</dt><dd class="num">+${pct}%</dd></div>`;
     const q = Math.max(1, Math.ceil(T / 4));
     const qShare = Math.round((100 * stepX.slice(0, q).reduce((a, v) => a + v, 0)) / extra);
     const loopSteps = stepX.map((v, t) => (v > 0 ? t : -1)).filter((t) => t >= 0);
@@ -197,7 +192,7 @@
         { h: { rows: blockSteps.map((s, b) => (s.length ? b : -1)).filter((b) => b >= 0) }, txt: `${rTxt} (rank correlation ${r.toFixed(2).replace("-", "−")}).` },
       ].filter(Boolean));
     } else adUl.replaceChildren();
-    $(".sx-quote").textContent = QUOTE[m.name];
+    $(".sx-quote").innerHTML = QUOTE[m.name]; JC.math($(".sx-quote"));
     $(".sx-sr").innerHTML = `<p>${A(`${m.name}: looped blocks per denoising step.`)}</p><ul>${m.spans.map((sp, t) => sp.length ? `<li>${A(`Step ${t + 1}: ${spanText(sp)}.`)}</li>` : "").join("")}</ul>`;
   }
 
@@ -234,7 +229,7 @@
       rightBars = ad.W.map((v, b) => S("rect", { class: "sx-wbar", x: gw + 8, y: (B - 1 - b) * ch + (ch - bh) / 2, height: bh, width: (v / wMax) * rw, rx: 1, fill: VBAR }, g));
       S("text", { class: "sx-tick", x: gw + 8, y: gh + 14, "text-anchor": "start" }, g).textContent = "0";
       S("text", { class: "sx-tick", x: gw + 8 + rw, y: gh + 14, "text-anchor": "end" }, g).textContent = `${ad.wMax}%`;
-      S("text", { class: "sx-axis", transform: `translate(${gw + 8 + rw + 30},0) rotate(90)`, "text-anchor": "start" }, g).textContent = small ? "Weight change" : "Adapter weight change per block";
+      S("text", { class: "sx-axis", transform: `translate(${gw + 8 + rw + 30},0) rotate(90)`, "text-anchor": "start" }, g).textContent = small ? CH.weightAxisShort : CH.weightAxis;
     }
     // axes in words
     const tickStep = T <= 12 ? 1 : 5, bStep = B <= 20 ? 4 : 5;
@@ -242,8 +237,8 @@
     const yt = [...new Set([1, ...Array.from({ length: B }, (_, i) => i + 1).filter((k) => k % bStep === 0 && B - k >= 2), B])];
     const xTicks = xt.map((k) => { const e = S("text", { class: "sx-tick", x: (k - 0.5) * cw, y: gh + 14, "text-anchor": "middle" }, g); e.textContent = k; return e; });
     const yTicks = yt.map((k) => { const e = S("text", { class: "sx-tick", x: -6, y: (B - k) * ch + ch / 2 + 3.6, "text-anchor": "end" }, g); e.textContent = k; return e; });
-    S("text", { class: "sx-axis", x: gw / 2, y: gh + 36, "text-anchor": "middle" }, g).textContent = "Denoising step, noise → image";
-    S("text", { class: "sx-axis", transform: `translate(${-34},${gh / 2}) rotate(-90)`, "text-anchor": "middle" }, g).textContent = "Block, input → output";
+    S("text", { class: "sx-axis", x: gw / 2, y: gh + 36, "text-anchor": "middle" }, g).textContent = CH.xAxis;
+    S("text", { class: "sx-axis", transform: `translate(${-34},${gh / 2}) rotate(-90)`, "text-anchor": "middle" }, g).textContent = CH.yAxis;
     // highlight layer
     const hl = S("g", { class: "sx-hl" }, g);
     const colBox = S("rect", { class: "sx-box", y: -0.5, height: gh + 1, width: cw }, hl);
@@ -257,7 +252,8 @@
 
     if (ad) { // info note on the weight bars (verbatim figure legend)
       const lab = H("div", { class: "sx-hlab", style: `left:${padL + gw + 8}px;top:2px` }, `<span class="sx-wl">W</span>`, scroller);
-      infoButton(lab, `<span class="sx-pop-w"><i style="background:${VBAR}"></i>W: how much a block’s weights changed, ‖ΔW‖/‖W‖ (one adapter per block, shared by all steps)</span>`);
+      infoButton(lab, `<span class="sx-pop-w"><i style="background:${VBAR}"></i>${CH.weightInfo}</span>
+        <span class="sx-pop-n">${A(formatCopy(CH.weightScale, { max: ad.wMax }))}</span>`);
     }
 
     const locate = (e) => {
