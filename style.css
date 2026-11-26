@@ -25,6 +25,7 @@
   --measure: 40rem;
   --wide: clamp(70rem, 78vw, 80rem);
   --intro: 76rem;
+  --stepper: 80rem;
   --rail-w: 12rem;
   --gutter: clamp(1rem, 2.25vw, 2.25rem);
 }
@@ -71,8 +72,8 @@ button { font: inherit; color: inherit; }
   text-decoration: none; color: var(--ink); cursor: pointer; line-height: 1.2;
 }
 .btn svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 1.3; stroke-linejoin: round; stroke-linecap: round; }
-.btn:disabled { color: var(--slate-tx); border-color: var(--block-2); cursor: default; }
-.btn:not(:disabled):hover { background: var(--ink); color: #fff; }
+.btn:disabled, .btn[aria-disabled="true"] { color: var(--slate-tx); border-color: var(--block-2); cursor: default; }
+.btn:not(:disabled, [aria-disabled="true"]):hover { background: var(--ink); color: #fff; }
 .btn-small { padding: 6px 12px 6px 10px; font-size: 13.5px; }
 .btn.primary { background: var(--ink); color: #fff; }
 .btn.primary:hover { background: #2b3a43; }
@@ -84,6 +85,16 @@ main { padding: 0 0 40px; container: page / inline-size; }
 .part, .bibfoot { padding-inline: var(--gutter); }
 .column { max-width: var(--measure); margin-left: auto; margin-right: auto; }
 .wide { max-width: var(--wide); margin-left: auto; margin-right: auto; }
+.stepper-wide { max-width: var(--stepper); margin: 24px auto 0; }
+/* Reserve room for widgets while their scripts load near the viewport. */
+#stepper[data-pending] { min-height: 750px; }
+#sx[data-pending] { min-height: 700px; }
+#pareto[data-pending] { min-height: 560px; }
+@media (width <= 860px) {
+  #stepper[data-pending] { min-height: 1500px; }
+  #sx[data-pending] { min-height: 1060px; }
+  #pareto[data-pending] { min-height: 580px; }
+}
 h2 {
   font-size: 28px; line-height: 1.2; font-weight: 600; margin: 96px 0 18px; letter-spacing: -0.008em;
   font-variation-settings: "opsz" 36; text-wrap: balance;
@@ -254,7 +265,10 @@ svg.pareto:focus-visible { outline: 2px solid var(--green-ink); outline-offset: 
 /* ---------------------------------------------------------------- results: tables (web-native, no value bars) */
 .tbl-cap { font-size: 15px; line-height: 1.55; color: var(--ink-2); margin: 0 0 12px; font-variation-settings: "opsz" 10; }
 .tbl-cap strong { color: var(--ink); }
-.tb-tools { display: flex; justify-content: flex-end; align-items: center; margin: 0 0 6px; gap: 16px; }
+.tb-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 18px; margin-bottom: 6px; }
+.tb-head { flex: 1 1 50%; min-width: 0; }
+.tb-head .tabs { margin-bottom: 0; }
+.tb-tools { display: flex; justify-content: flex-end; align-items: center; margin-left: auto; gap: 16px; }
 .tbl-reset { background: none; border: 0; padding: 2px 0; font-family: var(--sans); font-size: 13px; color: var(--green-ink); cursor: pointer; text-decoration: underline; text-underline-offset: 0.2em; }
 .tbl-reset[disabled] { color: var(--slate); text-decoration: none; cursor: default; opacity: 0.6; }
 .tbl-scroll { overflow-x: auto; -webkit-overflow-scrolling: touch; position: relative; }
@@ -418,7 +432,7 @@ dialog::backdrop { background: rgba(23,37,45,.55); }
 .strip { display: none; }
 @media (min-width: 90rem) {
   body {
-    --page-max: calc(var(--rail-w) + 80rem + 2 * var(--gutter));
+    --page-max: calc(var(--rail-w) + var(--stepper) + 2 * var(--gutter));
     max-width: var(--page-max); margin-inline: auto; padding-inline-start: var(--rail-w);
   }
   .rail {
@@ -426,7 +440,7 @@ dialog::backdrop { background: rgba(23,37,45,.55); }
     width: var(--rail-w); padding: 28px 12px 28px 20px;
     overflow-y: auto; scrollbar-width: thin; z-index: 20; background: var(--paper); font-family: var(--sans);
   }
-  .rail-head { display: block; margin: 0 0 14px 50px; font-family: var(--serif); font-weight: 650; font-size: 17px; color: var(--ink); text-decoration: none; letter-spacing: .01em; }
+  .rail-head { display: block; margin: 0 0 5px; font-family: var(--serif); font-weight: 650; font-size: 17px; color: var(--ink); text-decoration: none; letter-spacing: .01em; }
   .rail ol { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 2px; }
   .rail a.blk { display: grid; grid-template-columns: 40px 1fr; align-items: center; column-gap: 10px; padding: 2px 0; text-decoration: none; color: var(--slate-tx); font-size: 12.5px; line-height: 1.25; }
   .rail .box { height: 14px; width: 40px; border-radius: 3px; background: var(--block); transition: background-color .2s; }

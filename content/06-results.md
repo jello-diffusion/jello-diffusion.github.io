@@ -17,7 +17,7 @@ Each line is one method family’s Pareto frontier; faded dots are dominated.
 Compute per image (TMACs, log scale) ↓
 
 ## tablesHeading
-Full results by backbone
+Tables
 
 ## tablesIntroduction
 <!-- Replaces the caption that used to change with each backbone tab. -->
@@ -28,8 +28,8 @@ Learned loops gain more than extra denoising steps do: on MiniT2I, JELLO lifts D
 **Text-to-video** on PixelUMM (VBench; $176{\times}320$ px, 4 s, 24 fps). JELLO is trained on images only.
 
 ## tableLabels
-- changeVsNoLoop: Change vs. no loop
-- paperOrder: Paper order
+- changeVsNoLoop: Show change vs. no loop
+- paperOrder: Reset to Paper order
 
 ## galleryHeading
 Qualitative samples over uncurated prompts, with zoomed in details

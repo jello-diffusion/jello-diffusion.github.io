@@ -36,6 +36,7 @@ JELLO uses the NSGA-II algorithm to learn loop schedules. Each generation, candi
 ## axes
 - cost: block calls
 - quality: reward
+- queue: Evaluation queue
 
 ## stepTitles
 <!-- Bold title above the explanation, one per stage of the algorithm, in playback order. -->

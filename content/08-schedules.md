@@ -52,4 +52,3 @@ Loops the middle blocks for the first three steps, then a few isolated blocks ne
 - weightAxis: Adapter weight change per block
 - weightAxisShort: Weight change
 - weightInfo: W: how much a block’s weights changed, ‖ΔW‖/‖W‖ (one adapter per block, shared by all steps)
-- weightScale: Bars run from 0 to {max}%, this backbone’s own scale. Hover a bar to see its block.

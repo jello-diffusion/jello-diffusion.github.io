@@ -1,7 +1,7 @@
 // Results: Pareto explorer (01 format, line labels, nearest-point hover), web-native tables by backbone (video table
 // under the videos), and "what JELLO adds" dimension charts at the end of the results.
 (() => {
-  const { P, D, copy, $, $$, S, H, findSec, sent, math, citeCards, tip, seg, tabs, parseTable, plainMethod, expandInto, EXPAND, esc, secHead, plain, bbSort } = JC;
+  const { P, D, copy, $, $$, S, H, findSec, sent, math, citeCards, tip, seg, tabs, parseTable, plainMethod, expandInto, EXPAND, esc, secHead, plain, bbSort, whenNear, loadScript } = JC;
 
   const TB = { t1: parseTable("tab:scale-rae-main"), t2: parseTable("tab:pixel-main"), t3: parseTable("tab:pixelumm_vbench") };
   // text: content/06-results.md
@@ -20,12 +20,12 @@
       test: [(r) => /^EAM,/.test(plainMethod(r.method)), (r) => /^EAM\s*\+\s*JELLO/.test(plainMethod(r.method))] },
     { key: "tts", a: "No loop + TTS", b: "JELLO + TTS" },
   ];
-  (function dims() {
+  function dims() {
     const host = $("#dims");
     host.innerHTML = `<div class="column lede-block">${JC.paras(R.dimensionsIntroduction)}</div>`;
     CMP.forEach((c) => comparison(c, H("div", { class: "dims-sub", id: `adds-${c.key}` }, "", host)));
     math(host);
-  })();
+  }
   function comparison(c, host) {
     const text = R.comparisons[c.key], mets = c.key === "tts" ? MET_P : MET_T;
     const st = { m: 0, n: 4 };
@@ -94,15 +94,18 @@
       }
     }
     $(".chart-x", host).addEventListener("click", () => expandInto(text.heading, $(".chart-box", host)));
-    new ResizeObserver(() => draw()).observe(canvas);
+    let width = canvas.clientWidth;
+    new ResizeObserver(([entry]) => {
+      if (entry.contentRect.width === width) return;
+      width = entry.contentRect.width;
+      draw();
+    }).observe(canvas);
     draw();
   }
 
   // ================================================================== Pareto explorer, round-1 01 format:
   // backbone switch left, metric switch top right, frontier lines labelled at their ends, nearest-point hover.
-  (function pareto() {
-    $("#h-pareto").innerHTML = copy.results.heading;
-    const xp = $("#x-pareto"); xp.innerHTML = JC.paras(copy.results.tradeOffIntroduction); math(xp);
+  function pareto() {
     const BACKBONES = bbSort(Object.keys(D.paretoByBackbone));
     const METRICS = [{ k: "dpg", name: "DPG-Bench" }, { k: "hpsv3", name: "HPSv3" }, { k: "g2am", name: "GenEval 2 AM" }];
     const GROUPS = [
@@ -210,7 +213,7 @@
       svgEl.onkeydown = (e) => {
         if (!["ArrowRight", "ArrowLeft", "Escape"].includes(e.key)) return;
         e.preventDefault();
-        if (e.key === "Escape") { k = -1; return hide(); }
+        if (e.key === "Escape" || !seq.length) { k = -1; return hide(); }
         k = e.key === "ArrowRight" ? (k + 1) % seq.length : (k - 1 + seq.length) % seq.length;
         show(seq[k]);
       };
@@ -218,16 +221,24 @@
       svgEl.onclick = () => { if (!box.classList.contains("in-dlg")) expandInto(`${esc(copy.results.heading)}: ${esc(st.bb)}`, box); };
     }
     $(".chart-x", host).addEventListener("click", (e) => { e.stopPropagation(); if (!box.classList.contains("in-dlg")) expandInto(esc(copy.results.heading), box); });
-    new ResizeObserver(draw).observe(chartBox);
+    let width = chartBox.clientWidth;
+    new ResizeObserver(() => {
+      if (chartBox.clientWidth === width) return;
+      width = chartBox.clientWidth;
+      draw();
+    }).observe(chartBox);
     draw();
-  })();
+  }
 
   // ================================================================== tables, round-1 01 format: one tab per backbone, rows grouped by
   // training, greyed "Paper order" button that wakes up once a column is sorted, "change vs. no loop". No bars.
   function table(host, views, { caption = true } = {}) {
     const st = { v: 0, sort: null, delta: false };
-    host.innerHTML = `${views.length > 1 ? `<div class="tb-head"></div>` : ""}${caption ? `<p class="tbl-cap"></p>` : ""}
-      <div class="tb-tools"><label class="switch"><input type="checkbox" class="dl"> ${R.tableLabels.changeVsNoLoop}</label><button type="button" class="tbl-reset" disabled>${R.tableLabels.paperOrder}</button></div>
+    host.innerHTML = `${caption ? `<p class="tbl-cap"></p>` : ""}
+      <div class="tb-bar">
+        ${views.length > 1 ? `<div class="tb-head"></div>` : ""}
+        <div class="tb-tools"><label class="switch"><input type="checkbox" class="dl"> ${R.tableLabels.changeVsNoLoop}</label><button type="button" class="tbl-reset" disabled>${R.tableLabels.paperOrder}</button></div>
+      </div>
       <div class="tbl-scroll"><table class="wt"></table></div>`;
     if (views.length > 1) tabs($(".tb-head", host), views.map((v, i) => ({ value: i, label: esc(v.name) })), 0, (i) => { st.v = i; st.sort = null; render(); }, "Backbone");
     const tbl = $("table", host), cap = $(".tbl-cap", host), reset = $(".tbl-reset", host);
@@ -277,6 +288,27 @@
     });
     render();
   }
+  $("#h-pareto").innerHTML = R.heading;
+  $("#x-pareto").innerHTML = JC.paras(R.tradeOffIntroduction);
+  math($("#x-pareto"));
+
+  const paretoHost = $("#pareto");
+  paretoHost.dataset.pending = "";
+  whenNear($("#results"), async () => {
+    try {
+      await loadScript("https://cdn.jsdelivr.net/npm/d3@7.9.0/dist/d3.min.js", {
+        integrity: "sha384-CjloA8y00+1SDAUkjs099PVfnY2KmDC2BZnws9kh8D/lX1s46w6EPhpXdqMfjK6i",
+        crossOrigin: "anonymous",
+      });
+      pareto();
+      dims();
+    } catch {
+      paretoHost.textContent = "The charts could not load. The benchmark tables are below.";
+    } finally {
+      delete paretoHost.dataset.pending;
+    }
+  }, "560px 0px");
+
   const byBackbone = bbSort([TB.t1, TB.t2].flatMap((T) => [...new Set(T.rows.map((r) => r.bb))].map((bb) => ({ T, name: bb, rows: T.rows.filter((r) => r.bb === bb) }))), (v) => v.name);
   $("#h-tables").innerHTML = R.tablesHeading;
   $("#x-tables").innerHTML = JC.paras(R.tablesIntroduction); math($("#x-tables"));

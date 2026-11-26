@@ -1,20 +1,39 @@
 // Abstract glossary, Fig. 2a samples beside it, gallery with detail panel, synced real videos, BibTeX footer,
 // section headings and verbatim excerpts, rail.
 (() => {
-  const { P, D, SUPP, copy, $, $$, H, asset, full, adapted, RM, findSec, math, citeCards, bindCards, seg, tabs, openViewer, esc, plain, bbSort } = JC;
+  const { P, D, SUPP, copy, $, $$, H, asset, full, adapted, RM, findSec, math, citeCards, bindCards, seg, tabs, openViewer, esc, plain, bbSort, whenNear } = JC;
+
+  bindCards($(".authors"), "a[href]", (link) =>
+    `<span class="gc-h" aria-hidden="true">${esc(link.textContent)}</span>${esc(link.hostname)}`
+  );
 
   // ================================================================== abstract with glossary popovers
   (function glossary() {
     // hover cards: content/01-home.md, "## glossary"
     const GLOSS = Object.entries(copy.home.glossary).map(([term, g]) => ({ term, match: g.appearsAs, def: g.text }));
-    let html = copy.home.overview;
-    GLOSS.forEach((g, i) => {
-      const re = new RegExp(g.match.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"), "g"); let m, pos = -1;
-      while ((m = re.exec(html))) { const before = html.slice(0, m.index); if (before.lastIndexOf("<") > before.lastIndexOf(">")) continue; if ((before.match(/<span class="term/g) || []).length > (before.match(/<\/span><!--t-->/g) || []).length) continue; pos = m.index; break; }
-      if (pos < 0) return;
-      html = html.slice(0, pos) + `<span class="term" role="button" tabindex="0" data-g="${i}" aria-expanded="false">${g.match}</span><!--t-->` + html.slice(pos + g.match.length);
+    const el = $("#abs");
+    el.innerHTML = JC.paras(copy.home.overview);
+    GLOSS.forEach(({ match }, index) => {
+      const walker = document.createTreeWalker(el, NodeFilter.SHOW_TEXT);
+      while (walker.nextNode()) {
+        const node = walker.currentNode;
+        const text = node.data.replace(/\s+/g, " ");
+        const start = text.indexOf(match);
+        if (start < 0 || node.parentElement.closest("a, button, .m")) continue;
+        node.data = text;
+        const term = node.splitText(start);
+        term.splitText(match.length);
+        const button = document.createElement("button");
+        button.type = "button";
+        button.className = "term";
+        button.dataset.g = index;
+        button.setAttribute("aria-expanded", "false");
+        button.textContent = match;
+        term.replaceWith(button);
+        break;
+      }
     });
-    const el = $("#abs"); el.innerHTML = html; math(el);
+    math(el);
     bindCards(el, ".term", (b) => {
       const g = GLOSS[+b.dataset.g];
       return `<span class="gc-h">${g.term}</span>${g.def}`;
@@ -39,8 +58,8 @@
       grid.innerHTML = q.pairs.map((p, k) => `<div class="q4-col">
           <p class="q4-h">${esc(p.column)}</p>
           ${[["No loop", p.noloop, p.callsNoloop, ""], ["JELLO", p.jello, p.callsJello, " ours"]].map(([l, src, calls, o]) => `
-          <button type="button" class="q4-img${o}" data-k="${k}" aria-label="Open ${esc(q.backbone)}, ${esc(p.column)}, ${l}, full size">
-            <img src="${asset(src)}" alt="${l}: ${esc(p.prompt.slice(0, 120))}" loading="lazy" width="512" height="512">
+          <button type="button" class="q4-img${o}" data-k="${k}" aria-label="${calls} ${l} — open ${esc(q.backbone)}, ${esc(p.column)} at full size">
+            <img src="${asset(src)}" alt="${l}: ${esc(p.prompt)}" loading="lazy" decoding="async" width="512" height="512">
             <span class="calls num">${calls}</span><span class="q4-lab">${l}</span>
           </button>`).join("")}
         </div>`).join("");
@@ -85,23 +104,24 @@
     }
     function items() {
       const set = SOURCES[st.src].sets[st.set];
-      picks.innerHTML = set.items.map((it, i) => `<button type="button" aria-pressed="${i === st.item}" data-i="${i}" title="${esc(it.prompt || it.pickLabel || "")}"><img src="${it.pick}" alt="">${it.pickLabel ? `<span>${esc(it.pickLabel)}</span>` : ""}</button>`).join("");
+      picks.innerHTML = set.items.map((it, i) => `<button type="button" aria-pressed="${i === st.item}" data-i="${i}" title="${esc(it.prompt || it.pickLabel || "")}"><img src="${it.pick}" alt="" width="512" height="512" loading="lazy" decoding="async">${it.pickLabel ? `<span>${esc(it.pickLabel)}</span>` : ""}</button>`).join("");
       show();
     }
     picks.addEventListener("click", (e) => { const b = e.target.closest("button"); if (!b) return; st.item = +b.dataset.i; $$("button", picks).forEach((x) => x.setAttribute("aria-pressed", x === b)); show(); });
+    let loadDetails = false;
     function show() {
       const set = SOURCES[st.src].sets[st.set], it = set.items[st.item];
       $(".gal-prompt", host).innerHTML = it.prompt ? `“${esc(it.prompt)}”${it.seed != null ? ` <span class="seed">seed ${it.seed}</span>` : ""}` : "";
       row.style.setProperty("--n", it.imgs.length);
       det.style.setProperty("--n", it.imgs.length);
-      row.innerHTML = it.imgs.map((m, k) => `<figure class="gi${m.ours ? " ours" : ""}"><button type="button" class="gi-img" data-k="${k}" aria-label="Open ${esc(m.label)} at full resolution"><img src="${asset(m.src)}" alt="${esc(m.label)}"><span class="box"></span></button><figcaption><b>${m.label}</b><span>${m.sub || ""}</span></figcaption></figure>`).join("");
-      det.innerHTML = it.imgs.map((m) => `<div class="gd${m.ours ? " ours" : ""}" style="background-image:url('${asset(m.full)}')"><span>${m.label}</span></div>`).join("");
+      row.innerHTML = it.imgs.map((m, k) => `<figure class="gi${m.ours ? " ours" : ""}"><button type="button" class="gi-img" data-k="${k}" aria-label="Open ${esc(m.label)} at full resolution"><img src="${asset(m.src)}" alt="${esc(m.label)}" width="512" height="512" loading="lazy" decoding="async"><span class="box"></span></button><figcaption><b>${m.label}</b><span>${m.sub || ""}</span></figcaption></figure>`).join("");
+      det.innerHTML = it.imgs.map((m) => `<div class="gd${m.ours ? " ours" : ""}" data-src="${asset(m.full)}"><span>${m.label}</span></div>`).join("");
       detail();
     }
     function detail() {
       const fr = 1 / st.Z, x0 = Math.min(Math.max(st.pc[0] - fr / 2, 0), 1 - fr), y0 = Math.min(Math.max(st.pc[1] - fr / 2, 0), 1 - fr);
       $$(".gi-img .box", row).forEach((b) => Object.assign(b.style, { left: x0 * 100 + "%", top: y0 * 100 + "%", width: fr * 100 + "%", height: fr * 100 + "%" }));
-      $$(".gd", det).forEach((c) => { c.style.backgroundSize = `${st.Z * 100}% ${st.Z * 100}%`; c.style.backgroundPosition = `${(x0 / (1 - fr)) * 100}% ${(y0 / (1 - fr)) * 100}%`; });
+      $$(".gd", det).forEach((c) => { if (loadDetails) c.style.backgroundImage = `url("${c.dataset.src}")`; c.style.backgroundSize = `${st.Z * 100}% ${st.Z * 100}%`; c.style.backgroundPosition = `${(x0 / (1 - fr)) * 100}% ${(y0 / (1 - fr)) * 100}%`; });
     }
     row.addEventListener("pointermove", (e) => {
       const b = e.target.closest(".gi-img"); if (!b) return;
@@ -112,6 +132,7 @@
       const set = SOURCES[st.src].sets[st.set];
       openViewer(set.items.map((it) => ({ title: `${set.name}${it.pickLabel ? ", " + esc(it.pickLabel) : ""}`, imgs: it.imgs, info: it.prompt ? `<p class="vw-prompt">“${esc(it.prompt)}”${it.seed != null ? ` <span class="vw-seed">seed ${it.seed}</span>` : ""}</p>` : "" })), st.item);
     });
+    whenNear(det, () => { loadDetails = true; detail(); });
     frame();
   })();
 
@@ -122,7 +143,7 @@
     math($("#x-video"));
     const V = SUPP.videos, host = $("#vid");
     const st = { clip: 0, k: 0, arms: new Set(V.arms.map((a) => a.arm)) };
-    host.innerHTML = `<div class="vd-picks" role="group" aria-label="Video prompt">${V.clips.map((c, i) => `<button type="button" data-i="${i}" aria-pressed="${i === 0}" title="${esc(c.title)}"><img src="${asset(c.posters.jello)}" alt=""><span>${esc(c.title)}</span></button>`).join("")}</div>
+    host.innerHTML = `<div class="vd-picks" role="group" aria-label="Video prompt">${V.clips.map((c, i) => `<button type="button" data-i="${i}" aria-pressed="${i === 0}" title="${esc(c.title)}"><img data-src="${asset(c.posters.jello)}" alt="" width="112" height="62" loading="lazy" decoding="async"><span>${esc(c.title)}</span></button>`).join("")}</div>
       <div class="vd-ctl"><span class="vd-k"></span><span class="vd-arms" role="group" aria-label="Methods shown">${V.arms.map((a) => `<label class="chip${a.ours ? " ours" : ""}"><input type="checkbox" checked data-arm="${a.arm}">${a.name}</label>`).join("")}</span></div>
       <div class="vd-grid"></div>
       <div class="vd-transport">
@@ -133,17 +154,22 @@
       <p class="vd-prompt"></p>`;
     seg($(".vd-k", host), copy.video.sampleLabels.map((label, k) => ({ value: k, label: esc(label) })), st.k, (v) => { st.k = v; load(); }, "Seed");
     const grid = $(".vd-grid", host), range = $(".vd-range", host), tlab = $(".vd-t", host), playBtn = $(".vd-play", host);
-    let vids = [], playing = false, raf = 0;
+    let vids = [], playing = false, raf = 0, showPosters = false;
     const fps = V.fps;
     function load() {
       const c = V.clips[st.clip];
       const arms = V.arms.filter((a) => st.arms.has(a.arm));
       grid.style.setProperty("--n", arms.length);
-      grid.innerHTML = arms.map((a) => `<figure class="vd${a.ours ? " ours" : ""}"><video muted loop playsinline preload="auto" poster="${asset(c.posters[a.arm].replace("-0.webp", `-${st.k}.webp`))}" src="${asset(c.files[a.arm][st.k])}" width="${V.size[0]}" height="${V.size[1]}"></video><figcaption><b>${a.name}</b><span>T = ${a.T}, ${a.blockCalls} block calls</span></figcaption></figure>`).join("");
+      grid.innerHTML = arms.map((a) => `<figure class="vd${a.ours ? " ours" : ""}"><video muted loop playsinline preload="none" data-poster="${asset(c.posters[a.arm].replace("-0.webp", `-${st.k}.webp`))}" src="${asset(c.files[a.arm][st.k])}" width="${V.size[0]}" height="${V.size[1]}"></video><figcaption><b>${a.name}</b><span>T = ${a.T}, ${a.blockCalls} block calls</span></figcaption></figure>`).join("");
       vids = $$("video", grid);
+      if (showPosters) loadPosters();
       $(".vd-prompt", host).innerHTML = `“${esc(c.prompt)}” <span class="seed">seed ${c.seed}</span>`;
       range.value = 0; tick(true);
       if (playing) playAll();
+    }
+    function loadPosters() {
+      showPosters = true;
+      vids.forEach((video) => { video.poster = video.dataset.poster; });
     }
     const master = () => vids[0];
     function tick(once) {
@@ -159,10 +185,17 @@
     function playAll() { playing = true; playBtn.classList.add("on"); playBtn.setAttribute("aria-label", "Pause"); const t = master() ? master().currentTime : 0; vids.forEach((v) => { v.currentTime = t; v.play().catch(() => {}); }); cancelAnimationFrame(raf); tick(); }
     function pauseAll() { playing = false; playBtn.classList.remove("on"); playBtn.setAttribute("aria-label", "Play"); vids.forEach((v) => v.pause()); cancelAnimationFrame(raf); tick(true); }
     playBtn.addEventListener("click", () => (playing ? pauseAll() : playAll()));
-    range.addEventListener("input", () => { if (playing) pauseAll(); const t = +range.value / fps; vids.forEach((v) => (v.currentTime = t)); tlab.textContent = `${t.toFixed(1)} s / ${(V.frames / fps).toFixed(1)} s`; });
+    range.addEventListener("input", () => { if (playing) pauseAll(); const t = +range.value / fps; vids.forEach((v) => {
+      v.preload = "metadata";
+      v.currentTime = t;
+    }); tlab.textContent = `${t.toFixed(1)} s / ${(V.frames / fps).toFixed(1)} s`; });
     $(".vd-picks", host).addEventListener("click", (e) => { const b = e.target.closest("button"); if (!b) return; st.clip = +b.dataset.i; $$(".vd-picks button", host).forEach((x) => x.setAttribute("aria-pressed", x === b)); load(); });
     $(".vd-arms", host).addEventListener("change", (e) => { const a = e.target.dataset.arm; if (e.target.checked) st.arms.add(a); else if (st.arms.size > 1) st.arms.delete(a); else e.target.checked = true; load(); });
     load();
+    whenNear(host, () => {
+      $$(".vd-picks img", host).forEach((image) => { image.src = image.dataset.src; });
+      loadPosters();
+    });
     if (!RM) new IntersectionObserver((es) => { es.forEach((e) => { if (e.isIntersecting && !playing && !host.dataset.started) { host.dataset.started = "1"; playAll(); } else if (!e.isIntersecting && playing) pauseAll(); }); }, { threshold: 0.4 }).observe(grid);
   })();
 
@@ -171,19 +204,42 @@
     const BIB = copy.bibtex.entry; // content/09-bibtex.md
     $("#bib-code").textContent = BIB;
     $("#bib-dl").href = "data:text/plain;charset=utf-8," + encodeURIComponent(BIB + "\n");
-    const live = $("#live"), block = $("#bib-block"), hint = $("#bib-hint"), btn = $("#bib-copy");
-    const copyBib = async () => {
-      try { await navigator.clipboard.writeText(BIB); } catch { const r = document.createRange(); r.selectNodeContents($("#bib-code")); getSelection().removeAllRanges(); getSelection().addRange(r); document.execCommand("copy"); }
-      block.classList.add("done"); hint.textContent = "Copied"; btn.textContent = "Copied"; live.textContent = "BibTeX copied";
-      setTimeout(() => { block.classList.remove("done"); hint.textContent = "Click to copy"; btn.textContent = "Copy"; }, 1600);
+    const live = $("#live"), block = $("#bib-block"), hint = $("#bib-hint"), button = $("#bib-copy");
+    let copyTimer;
+    const copyCitation = async () => {
+      const code = $("#bib-code");
+      try {
+        await navigator.clipboard.writeText(code.textContent);
+      } catch {
+        const range = document.createRange();
+        range.selectNodeContents(code);
+        getSelection().removeAllRanges();
+        getSelection().addRange(range);
+        if (!document.execCommand("copy")) {
+          live.textContent = "BibTeX selected for copying";
+          return;
+        }
+      }
+      block.classList.add("done");
+      button.textContent = hint.textContent = "Copied";
+      live.textContent = "BibTeX copied";
+      clearTimeout(copyTimer);
+      copyTimer = setTimeout(() => {
+        block.classList.remove("done");
+        hint.textContent = "Click to copy";
+        button.textContent = "Copy";
+        live.textContent = "";
+      }, 1600);
     };
-    btn.addEventListener("click", copyBib);
-    block.addEventListener("click", copyBib);
-    block.addEventListener("keydown", (e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); copyBib(); } });
+    button.hidden = false;
+    hint.hidden = false;
+    button.addEventListener("click", copyCitation);
+    block.addEventListener("click", () => {
+      if (getSelection().isCollapsed) copyCitation();
+    });
   })();
 
   // ================================================================== section headings and introductions
-  // (runs after method.js, so the page owns these elements)
   (function headings() {
     $("#h-method").innerHTML = copy.method.heading;
     $("#x-method").innerHTML = `<p class="lede">${copy.method.introduction}</p>`;

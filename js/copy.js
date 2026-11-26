@@ -1,14 +1,9 @@
-// Loads the page text from content/*.md into window.JELLO_COPY, then starts the page scripts listed in this tag's
-// data-scripts attribute (in order). The Markdown format is described in content/README.md.
-// Needs the site to be served over http(s) (GitHub Pages, or `python3 -m http.server` locally), not opened as a file.
+// Loads the editable Markdown, then starts the page scripts in the order listed in data-scripts.
+// The generated copy also supports previews opened directly from disk.
 (() => {
   "use strict";
   // In page order. The part after "NN-" is the namespace: content/05-search.md becomes JELLO_COPY.search.
   const FILES = ["01-home", "02-teaser", "03-samples", "04-method", "05-search", "06-results", "07-video", "08-schedules", "09-bibtex"];
-
-  const me = document.currentScript;
-  const base = new URL("../content/", me.src);
-  const scripts = (me.dataset.scripts || "").split(/\s+/).filter(Boolean);
 
   // ------------------------------------------------------------------ inline Markdown
   // $math$ -> KaTeX span, **bold**, *italic*, [text](url). Plain HTML passes through. \$ is a literal dollar sign.
@@ -89,6 +84,22 @@
     return out;
   }
 
+  function parseFiles(texts) {
+    return Object.fromEntries(FILES.map((file, index) => {
+      const section = file.replace(/^\d+-/, "");
+      return [section, parse(texts[index], section)];
+    }));
+  }
+
+  if (typeof module !== "undefined" && module.exports) {
+    module.exports = { FILES, parseFiles };
+    return;
+  }
+
+  const me = document.currentScript;
+  const base = new URL("../content/", me.src);
+  const scripts = (me.dataset.scripts || "").split(/\s+/).filter(Boolean);
+
   // Missing entries show up on the page as ⟦missing: name⟧ (and in the console) instead of breaking it.
   function guard(o, path) {
     if (!o || typeof o !== "object" || Array.isArray(o)) return o;
@@ -102,7 +113,8 @@
     });
   }
 
-  function start() {
+  function start(copy) {
+    window.JELLO_COPY = guard(copy, "content");
     for (const src of scripts) {
       const s = document.createElement("script");
       s.src = src;
@@ -111,21 +123,23 @@
     }
   }
 
-  Promise.all(FILES.map((f) => fetch(new URL(f + ".md", base), { cache: "no-cache" }).then((r) => {
-    if (!r.ok) throw new Error(`content/${f}.md: HTTP ${r.status}`);
-    return r.text();
-  })))
-    .then((texts) => {
-      const copy = {};
-      texts.forEach((t, i) => { const ns = FILES[i].replace(/^\d+-/, ""); copy[ns] = parse(t, ns); });
-      window.JELLO_COPY = guard(copy, "content");
-      start();
-    })
-    .catch((err) => {
-      console.error(err);
-      const p = document.createElement("p");
-      p.style.cssText = "margin:2rem;padding:1rem;border:1px solid #c00;color:#900;font:16px/1.5 system-ui";
-      p.textContent = `The page text could not be loaded (${err.message}). Open the site through a web server, e.g. "python3 -m http.server" in this folder, not as a file.`;
-      document.body.prepend(p);
+  function loadFallback() {
+    const script = document.createElement("script");
+    script.src = new URL("fallback.js", base);
+    script.onload = () => start(window.JELLO_FALLBACK_COPY);
+    document.head.append(script);
+  }
+
+  if (location.protocol === "file:") {
+    loadFallback();
+  } else {
+    Promise.all(FILES.map(async (file) => {
+      const response = await fetch(new URL(file + ".md", base), { cache: "no-cache" });
+      if (!response.ok) throw new Error(`content/${file}.md: HTTP ${response.status}`);
+      return response.text();
+    })).then((texts) => start(parseFiles(texts))).catch((error) => {
+      console.warn("Using the bundled page copy.", error);
+      loadFallback();
     });
+  }
 })();

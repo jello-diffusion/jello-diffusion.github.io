@@ -7,7 +7,7 @@
 (() => {
   const host = document.getElementById("sx");
   if (!host || !window.JC) return;
-  const { D, S, H, adapted: A, tip, copy, formatCopy } = JC;
+  const { D, S, H, adapted: A, tip, copy } = JC;
   const SX = copy.schedules, PANEL = SX.panel, CH = SX.chart; // text: content/08-schedules.md
 
   const ORDER = ["PixelUMM", "MiniT2I", "Scale-RAE 2.4B", "Scale-RAE 9.8B", "RAEv2"];
@@ -252,8 +252,7 @@
 
     if (ad) { // info note on the weight bars (verbatim figure legend)
       const lab = H("div", { class: "sx-hlab", style: `left:${padL + gw + 8}px;top:2px` }, `<span class="sx-wl">W</span>`, scroller);
-      infoButton(lab, `<span class="sx-pop-w"><i style="background:${VBAR}"></i>${CH.weightInfo}</span>
-        <span class="sx-pop-n">${A(formatCopy(CH.weightScale, { max: ad.wMax }))}</span>`);
+      infoButton(lab, `<span class="sx-pop-w"><i style="background:${VBAR}"></i>${CH.weightInfo}</span>`);
     }
 
     const locate = (e) => {

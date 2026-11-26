@@ -71,6 +71,9 @@ window.JC = (() => {
   const tipEl = $("#tip");
   const tip = {
     show(html, x, y) {
+      // Tooltips must share the dialog’s top layer when a chart is expanded.
+      const layer = dlg.open ? dlg : document.body;
+      if (tipEl.parentElement !== layer) layer.append(tipEl);
       tipEl.innerHTML = html; tipEl.hidden = false;
       const w = tipEl.offsetWidth, h = tipEl.offsetHeight;
       let left = x + 14, top = y + 14;
@@ -84,11 +87,20 @@ window.JC = (() => {
 
   const card = $("#gcard");
   let cardOwner = null, hideT = 0;
+  function setCardState(trigger, open) {
+    if (trigger.matches("a[href]")) {
+      if (open) trigger.setAttribute("aria-describedby", card.id);
+      else trigger.removeAttribute("aria-describedby");
+    } else {
+      trigger.setAttribute("aria-expanded", String(open));
+    }
+  }
   function showCard(btn, html) {
     clearTimeout(hideT);
-    if (cardOwner && cardOwner !== btn) cardOwner.setAttribute("aria-expanded", "false");
-    cardOwner = btn; btn.setAttribute("aria-expanded", "true");
+    if (cardOwner && cardOwner !== btn) setCardState(cardOwner, false);
+    cardOwner = btn;
     card.innerHTML = html; math(card); card.classList.add("open");
+    setCardState(btn, true);
     const r = btn.getBoundingClientRect(), cw = card.offsetWidth, ch = card.offsetHeight;
     let left = r.left + scrollX + r.width / 2 - cw / 2;
     left = Math.max(12 + scrollX, Math.min(left, scrollX + innerWidth - cw - 12));
@@ -97,19 +109,25 @@ window.JC = (() => {
     card.style.left = left + "px"; card.style.top = top + "px";
   }
   function hideCard(now) {
-    const go = () => { card.classList.remove("open"); if (cardOwner) cardOwner.setAttribute("aria-expanded", "false"); cardOwner = null; };
+    const go = () => { card.classList.remove("open"); if (cardOwner) setCardState(cardOwner, false); cardOwner = null; };
     clearTimeout(hideT); now ? go() : (hideT = setTimeout(go, 160));
   }
   card.addEventListener("mouseenter", () => clearTimeout(hideT));
   card.addEventListener("mouseleave", () => hideCard());
-  document.addEventListener("keydown", (e) => { if (e.key === "Escape" && cardOwner) { const o = cardOwner; hideCard(true); o.focus(); } });
-  document.addEventListener("click", (e) => { if (!e.target.closest(".term, .gcard, a.cite")) hideCard(true); });
+  document.addEventListener("keydown", (e) => { if (e.key === "Escape" && cardOwner) hideCard(true); });
+  document.addEventListener("click", (e) => { if (!card.contains(e.target) && !cardOwner?.contains(e.target)) hideCard(true); });
   function bindCards(root, sel, htmlFor) {
     root.addEventListener("mouseover", (e) => { const b = e.target.closest(sel); if (b) showCard(b, htmlFor(b)); });
     root.addEventListener("mouseout", (e) => { const b = e.target.closest(sel); if (b && !b.contains(e.relatedTarget)) hideCard(); });
     root.addEventListener("focusin", (e) => { const b = e.target.closest(sel); if (b) showCard(b, htmlFor(b)); });
     root.addEventListener("focusout", (e) => { if (e.target.closest(sel) && !card.contains(e.relatedTarget)) hideCard(); });
-    root.addEventListener("click", (e) => { const b = e.target.closest(sel); if (b) { e.preventDefault(); cardOwner === b && card.classList.contains("open") ? hideCard(true) : showCard(b, htmlFor(b)); } });
+    root.addEventListener("click", (e) => {
+      const trigger = e.target.closest(sel);
+      if (!trigger || trigger.matches("a[href]")) return;
+      e.preventDefault();
+      if (cardOwner === trigger) hideCard(true);
+      else showCard(trigger, htmlFor(trigger));
+    });
   }
   // citations inside quoted paper text: hover cards only, no jump to a reference list
   function citeCards(root) {
@@ -138,7 +156,12 @@ window.JC = (() => {
   }
   $("#dlg-close").addEventListener("click", () => dlg.close());
   dlg.addEventListener("click", (e) => { if (e.target === dlg) dlg.close(); });
-  dlg.addEventListener("close", () => { if (onDlgClose) { const f = onDlgClose; onDlgClose = null; f(); } dlgBody.innerHTML = ""; tip.hide(); });
+  dlg.addEventListener("close", () => {
+    if (onDlgClose) { const f = onDlgClose; onDlgClose = null; f(); }
+    dlgBody.innerHTML = "";
+    tip.hide();
+    document.body.append(tipEl);
+  });
   const onClose = (f) => (onDlgClose = f);
 
   // ---------------------------------------------------------------- image viewer: side by side, synced zoom/pan, originals
@@ -355,51 +378,70 @@ window.JC = (() => {
   }
   const plainMethod = (h) => { const d = document.createElement("div"); d.innerHTML = h; $$(".cites", d).forEach((c) => c.remove()); $$(".m", d).forEach((m) => (m.textContent = m.textContent.replace(/\{=\}/g, "=").replace(/\\le/g, "≤").replace(/[{}\\]/g, ""))); return d.textContent.trim(); };
 
-  // ---------------------------------------------------------------- rail (DiT blocks as navigation, quiet grey)
-  // Grey blocks throughout; the current section is only a darker grey. No colour, no visit counts.
-  const NAV = copy.home.navigation; // labels: content/01-home.md
-  const RAIL = [
-    { id: "top", label: NAV.top },
-    { id: "abstract", label: NAV.abstract },
-    { id: "qualitative", label: NAV.samples },
-    { id: "method", label: NAV.method },
-    { id: "alg:jello", label: NAV.algorithm, sub: true },
-    { id: "results", label: copy.results.heading },
-    { id: "tables", label: NAV.tables, sub: true },
-    { id: "gallery", label: NAV.moreSamples, sub: true },
-    { id: "sec:exp:video", label: NAV.videos, sub: true },
-    { id: "adds", label: NAV.learnedLoops, sub: true },
-    { id: "schedules", label: NAV.schedules },
-    { id: "bibtex", label: NAV.bibtex },
-  ];
+  function whenNear(element, start, rootMargin = "240px 0px") {
+    const observer = new IntersectionObserver(([entry]) => {
+      if (!entry.isIntersecting) return;
+      observer.disconnect();
+      start();
+    }, { rootMargin });
+    observer.observe(element);
+  }
+
+  function loadScript(src, attributes = {}) {
+    return new Promise((resolve, reject) => {
+      const script = document.createElement("script");
+      Object.assign(script, attributes, { src });
+      script.onload = resolve;
+      script.onerror = () => reject(new Error(`Could not load ${src}`));
+      document.head.append(script);
+    });
+  }
+
+  // ---------------------------------------------------------------- section navigation
   function rail() {
     const list = $("#rail-list");
-    list.innerHTML = RAIL.map((r) => `<li class="${r.sub ? "sub" : ""}"><a class="blk" href="#${r.id}" data-id="${r.id}"><span class="box"></span><span class="lbl">${r.label}</span></a></li>`).join("");
     const strip = $(".strip-blocks");
-    strip.innerHTML = RAIL.map((r) => `<i class="${r.sub ? "sub" : ""}" data-id="${r.id}"></i>`).join("");
-    let now = null;
-    const paint = () => {
-      RAIL.forEach((r) => {
-        const a = $(`a.blk[data-id="${CSS.escape(r.id)}"]`, list), i = $(`i[data-id="${CSS.escape(r.id)}"]`, strip);
-        a.classList.toggle("now", r.id === now); i.classList.toggle("now", r.id === now);
-        if (r.id === now) a.setAttribute("aria-current", "location"); else a.removeAttribute("aria-current");
-      });
-      $(".strip-cur").textContent = (RAIL.find((x) => x.id === now) || RAIL[0]).label;
-    };
+    const label = $(".strip-cur");
+    const btn = $(".strip-btn");
+    const sections = $$("a.blk", list).map((link) => {
+      const caption = $(".lbl", link);
+      caption.innerHTML = caption.dataset.copy.split(".").reduce((entry, key) => entry[key], copy);
+      return {
+        link,
+        anchor: document.getElementById(link.hash.slice(1)),
+        label: caption.textContent,
+        block: H("i", { class: link.parentElement.className }, null, strip),
+      };
+    });
+    let current;
     const track = () => {
-      const y = innerHeight * 0.33;
-      let id = RAIL[0].id;
-      for (const r of RAIL) { const e = document.getElementById(r.id); if (e && e.getBoundingClientRect().top <= y) id = r.id; }
-      if (innerHeight + scrollY >= document.documentElement.scrollHeight - 4) id = RAIL.at(-1).id;
-      document.body.classList.toggle("past-top", scrollY > innerHeight * 0.5);
-      if (id !== now) { now = id; paint(); }
+      const y = innerHeight / 3;
+      let section = sections[0];
+      for (const item of sections) {
+        if (item.anchor && item.anchor.getBoundingClientRect().top <= y) section = item;
+      }
+      if (innerHeight + scrollY >= document.documentElement.scrollHeight - 4) section = sections.at(-1);
+      document.body.classList.toggle("past-top", scrollY > innerHeight / 2);
+      if (section === current) return;
+      current?.link.removeAttribute("aria-current");
+      current?.link.classList.remove("now");
+      current?.block.classList.remove("now");
+      current = section;
+      section.link.setAttribute("aria-current", "location");
+      section.link.classList.add("now");
+      section.block.classList.add("now");
+      label.textContent = section.label;
     };
     let raf = 0;
-    addEventListener("scroll", () => { if (!raf) raf = requestAnimationFrame(() => { raf = 0; track(); }); }, { passive: true });
-    const btn = $(".strip-btn");
+    addEventListener("scroll", () => {
+      if (!raf) raf = requestAnimationFrame(() => { raf = 0; track(); });
+    }, { passive: true });
     btn.addEventListener("click", () => btn.setAttribute("aria-expanded", document.body.classList.toggle("rail-open")));
-    list.addEventListener("click", () => { document.body.classList.remove("rail-open"); btn.setAttribute("aria-expanded", "false"); });
-    track(); paint();
+    list.addEventListener("click", () => {
+      document.body.classList.remove("rail-open");
+      btn.setAttribute("aria-expanded", "false");
+    });
+    track();
   }
 
   // client's backbone order: PixelUMM, MiniT2I (then its MeanFlow variant), Scale-RAE 2.4B, Scale-RAE 9.8B, RAEv2
@@ -440,7 +482,16 @@ window.JC = (() => {
     $(".venue").textContent = venue;
     $("#h-abs").innerHTML = copy.home.overviewHeading;
     $(".rail-head").textContent = title;
-    $$("[data-link]").forEach((a) => (a.href = copy.home.links[a.dataset.link]));
+    $$("[data-link]").forEach((a) => {
+      const href = copy.home.links[a.dataset.link];
+      if (href === "#") {
+        a.removeAttribute("href");
+        a.setAttribute("aria-disabled", "true");
+      } else {
+        a.href = href;
+        a.removeAttribute("aria-disabled");
+      }
+    });
     $("#xo-label").innerHTML = copy.search.playground.button;
     $("#h-gal").innerHTML = adapted(copy.results.galleryHeading);
     $("#x-gal").innerHTML = paras(copy.results.galleryIntroduction);
@@ -450,6 +501,22 @@ window.JC = (() => {
 
   return { P, D, SUPP, copy, formatCopy, paras, asset, math, adapted, floatLabel, RM, $, $$, S, H, esc, sleep, full, K, mulberry32, findSec, blocksOf, excerpt, sent, secNum,
     tip, bindCards, citeCards, openDialog, onClose, openViewer, expandInto, EXPAND, seg, tabs, schedule, ranges, fmtR, blockStack, runPass,
-    parseTable, plainMethod, rail, fillText, secHead, xsrc, plain, bbRank, bbSort };
+    parseTable, plainMethod, rail, whenNear, loadScript, fillText, secHead, xsrc, plain, bbRank, bbSort };
 })();
 JC.fillText();
+
+const widgetBase = document.currentScript.src;
+for (const [selector, filename] of [["#stepper", "method.js"], ["#sx", "schedules.js"]]) {
+  const host = document.querySelector(selector);
+  host.dataset.pending = "";
+  JC.whenNear(host, async () => {
+    try {
+      await JC.loadScript(new URL(filename, widgetBase));
+    } catch (error) {
+      host.textContent = "The interactive view could not load.";
+      console.error(error);
+    } finally {
+      delete host.dataset.pending;
+    }
+  }, "560px 0px");
+}

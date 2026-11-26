@@ -17,7 +17,7 @@ Learning to Loop Diffusion Transformers for Reward Alignment
 Jointly Evolving Loops via Lamarckian Optimization
 
 ## authors
-[Leo Zhu](https://leo-lj-zhu.github.io/), Abhinav Shrivastava, Anirud Aggarwal
+[Leo Zhu](https://leo-lj-zhu.github.io/), [Abhinav Shrivastava](https://abhinavsh.info/), [Anirud Aggarwal](https://www.aniaggarwal.com/)
 
 ## venue
 Preprint
