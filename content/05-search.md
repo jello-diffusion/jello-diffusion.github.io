@@ -1,11 +1,5 @@
 # Evolutionary search walkthrough and the crossover/mutation playground
 
-## heading
-Evolutionary search over loop schedules
-
-## introduction
-JELLO uses the NSGA-II algorithm to learn loop schedules. Each generation, candidates get placed on a pareto frontier of compute and image quality, and produce offspring via crossover and mutation.
-
 ## labels
 - population: Population
 - children: Children

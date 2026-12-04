@@ -276,7 +276,7 @@
               <li><i class="k-pop"></i>${adapted(KEY.population)}</li><li><i class="k-off"></i>${adapted(KEY.child)}</li><li><i class="k-front"></i>${adapted(KEY.paretoFront)}</li><li><i class="k-a"></i>${adapted(KEY.parentA)}</li><li><i class="k-b"></i>${adapted(KEY.parentB)}</li>
             </ul>
           </div>
-          <div class="st-bench" hidden></div>
+          <div class="st-bench"></div>
         </div>
       </div>
       <div class="st-left">
@@ -397,7 +397,7 @@
 
     // ------------------------------------------------------------ bench (what happens right now)
     const chip = (id, extra = "", cls = "") => `<span class="st-chip ${cls}">${idl(id)}${extra ? ` <span class="st-chip-x">${extra}</span>` : ""}</span>`;
-    let benchCell = 11;
+    let benchCell = 11, benchFrames;
     const big = (Sx, o = {}) => gridSVG(Sx, { cell: benchCell, rowsMax: Sx.length, ...o });
     function benchHTML(s) {
       const u = s.ui, st = s.st;
@@ -482,10 +482,8 @@
       };
       place(s.pop, popBox);
       place(s.off, offBox);
-      offRow.hidden = !s.off.length || s.step === 8;
-      if (!offRow.hidden) {
-        for (let k = s.off.length; k < TOY.P; k++) H("div", { class: "st-card st-slot", "aria-hidden": "true" }, SLOT, offBox);
-      }
+      offRow.classList.toggle("st-empty", !s.off.length || s.step === 8);
+      for (let k = s.off.length; k < TOY.P; k++) H("div", { class: "st-card st-slot", "aria-hidden": "true" }, SLOT, offBox);
       [...s.pop, ...s.off].forEach((id) => paintCard(cardFor(id), s.st[id], [s.off.includes(id) ? "kid" : "par", ...role(id)]));
       // dots
       const live = new Set([...s.pop, ...s.off]);
@@ -510,9 +508,7 @@
         S("text", { class: "st-frlt", x: PL.x(c.C), y: k ? PL.y(c.R) + 30 : PL.y(c.R) - 20, "text-anchor": "middle" }, PL.frl).textContent = `front ${k + 1}`;
       });
       // bench
-      const diagrams = benchHTML(s);
-      bench.innerHTML = diagrams;
-      bench.hidden = !diagrams;
+      bench.innerHTML = benchFrames[i];
     }
     function go(n, animate = true) { i = Math.max(0, Math.min(SNAPS.length - 1, n)); render(animate); }
     const playBtn = $("[data-a=play]", root);
@@ -559,27 +555,31 @@
     });
     function layout() {
       benchCell = Math.max(7, Math.min(12, Math.floor((bench.parentElement.clientWidth - 124) / (4 * TOY.B))));
+      benchFrames = SNAPS.map(benchHTML);
       buildPlane();
       render(false);
-      lockSummaryHeight();
+      lockFrameHeights();
     }
 
-    // Measure all distinct summaries in one layout pass.
+    // Reserve space for the longest summary and tallest diagram at this width.
     const summaryMarkup = [...new Set(summaries.map(({ title, text, generation }) => `<div class="st-now">
         <p class="st-now-h">${title}</p>
         <p class="st-gen num">${generation}</p>
         <p class="st-now-t">${text}</p>
       </div>`))].join("");
-    function lockSummaryHeight() {
-      nowBox.style.minHeight = "";
-      if (matchMedia("(max-width: 860px)").matches) return;
-      const width = nowBox.clientWidth;
+    function lockHeight(box, markup) {
+      const width = box.getBoundingClientRect().width;
       const measure = H("div", {
         "aria-hidden": "true",
         style: `position:absolute;visibility:hidden;width:${width}px`,
-      }, summaryMarkup, nowBox);
-      nowBox.style.minHeight = Math.ceil(Math.max(...Array.from(measure.children, (child) => child.getBoundingClientRect().height))) + "px";
+      }, markup, box.parentElement);
+      box.style.minHeight = Math.ceil(Math.max(...Array.from(measure.children, (child) => child.getBoundingClientRect().height))) + "px";
       measure.remove();
+    }
+    function lockFrameHeights() {
+      lockHeight(nowBox, summaryMarkup);
+      const benchMarkup = [...new Set(benchFrames)].map((html) => `<div class="st-bench">${html}</div>`).join("");
+      lockHeight(bench, benchMarkup);
     }
 
     // Width affects the diagram sizes and the number of lines in the summary.
@@ -590,7 +590,7 @@
       if (entry.isIntersecting && (!started || resume)) play();
       else if (!entry.isIntersecting && timer) { resume = true; stop(); }
     }).observe(root);
-    if (document.fonts?.status === "loading") document.fonts.ready.then(lockSummaryHeight);
+    if (document.fonts?.status === "loading") document.fonts.ready.then(lockFrameHeights);
     let lastW = root.getBoundingClientRect().width, rt = 0;
     new ResizeObserver(([entry]) => {
       const width = entry.borderBoxSize[0].inlineSize;

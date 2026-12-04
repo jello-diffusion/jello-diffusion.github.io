@@ -9,7 +9,9 @@ schedule data in js/schedules.js and are not listed here.
 Loop schedules
 
 ## introduction
-Learned loop schedules differ across backbones, and interact with learned adapters
+Learned loop schedules differ across backbones, and interact with learned adapters.
+
+Select a cell below to explore the learned schedules, or [explore the findings](#sx-findings) on the right side. Flip between the learned looping schedule and the impact each learned adapter has using the toggle below.
 
 ## summaries
 <!-- The short note at the bottom of the side panel, one per backbone. -->

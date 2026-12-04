@@ -25,7 +25,7 @@ Preprint
 ## links
 <!-- Where the buttons under the title point. "#" means the button goes nowhere yet. -->
 - paper: #
-- supplement: #
+- arxiv: #
 - code: #
 
 ## overviewHeading

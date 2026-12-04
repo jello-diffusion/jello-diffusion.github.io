@@ -22,6 +22,7 @@ Tables
 ## tablesIntroduction
 <!-- Replaces the caption that used to change with each backbone tab. -->
 Learned loops gain more than extra denoising steps do: on MiniT2I, JELLO lifts DPG-Bench from 82.21 to 84.28 and HPSv3 from 8.45 to 10.59 against a no-loop baseline with slightly more compute.
+PixelUMM and MiniT2I B/16 (including its MeanFlow variant) are evaluated at 512×512, while both Scale-RAE models generate at 224×224 and RAEv2 at 256×256.
 
 ## videoTableCaption
 <!-- Caption of the video table under the videos. -->

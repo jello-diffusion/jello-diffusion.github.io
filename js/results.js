@@ -353,7 +353,9 @@
     }
   }, "560px 0px");
 
-  const byBackbone = bbSort([TB.t1, TB.t2].flatMap((T) => [...new Set(T.rows.map((r) => r.bb))].map((bb) => ({ T, name: bb, rows: T.rows.filter((r) => r.bb === bb) }))), (v) => v.name);
+  const byBackbone = bbSort([TB.t1, TB.t2].flatMap((T) => [...new Set(T.rows.map((r) => r.bb))].map((bb) => ({
+    T, name: bb.startsWith("PixelUMM") ? bbShort(bb) : bb, rows: T.rows.filter((r) => r.bb === bb),
+  }))), (v) => v.name);
   $("#h-tables").innerHTML = R.tablesHeading;
   $("#x-tables").innerHTML = JC.paras(R.tablesIntroduction); math($("#x-tables"));
   table($("#tbl"), byBackbone, { caption: false });

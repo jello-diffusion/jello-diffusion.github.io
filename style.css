@@ -266,8 +266,10 @@ svg.pareto:focus-visible { outline: 2px solid var(--green-ink); outline-offset: 
 .tbl-cap { font-size: 15px; line-height: 1.55; color: var(--ink-2); margin: 0 0 12px; font-variation-settings: "opsz" 10; }
 .tbl-cap strong { color: var(--ink); }
 .tb-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 18px; margin-bottom: 6px; }
-.tb-head { flex: 1 1 50%; min-width: 0; }
-.tb-head .tabs { margin-bottom: 0; }
+.tb-bar:has(.tb-head) { border-bottom: 1px solid var(--rule); }
+.tb-head { flex: 1 1 50%; min-width: 0; align-self: flex-end; }
+.tb-head .tabs { border-bottom: 0; margin-bottom: 0; }
+.tb-head .tabs button { margin-bottom: 0; }
 .tb-tools { display: flex; justify-content: flex-end; align-items: center; margin-left: auto; gap: 16px; }
 .tbl-reset { background: none; border: 0; padding: 2px 0; font-family: var(--sans); font-size: 13px; color: var(--green-ink); cursor: pointer; text-decoration: underline; text-underline-offset: 0.2em; }
 .tbl-reset[disabled] { color: var(--slate); text-decoration: none; cursor: default; opacity: 0.6; }
@@ -337,7 +339,9 @@ svg.pareto:focus-visible { outline: 2px solid var(--green-ink); outline-offset: 
 .chip input { accent-color: var(--ink); margin: 0; }
 .chip.ours { color: var(--green-ink); font-weight: 600; }
 .vd-grid { display: grid; grid-template-columns: repeat(min(var(--n), 4), minmax(0, 1fr)); gap: 10px; }
+.vd-stage { position: relative; }
 .vd video { width: 100%; height: auto; aspect-ratio: 320 / 176; display: block; border-radius: 4px; background: #1d262b; }
+.vd-open { position: absolute; inset: 0; border: 0; padding: 0; border-radius: 4px; background: none; cursor: zoom-in; }
 .vd.ours video { box-shadow: 0 0 0 2px var(--green); }
 .vd figcaption { font-family: var(--sans); font-size: 12.5px; margin-top: 6px; line-height: 1.35; }
 .vd figcaption b { display: block; font-size: 13px; color: var(--ink); }
@@ -396,6 +400,7 @@ dialog::backdrop { background: rgba(23,37,45,.55); }
 .dlg { width: min(1240px, calc(100vw - 32px)); max-height: calc(100dvh - 32px); border-radius: 8px; display: none; flex-direction: column; overflow: hidden; }
 .dlg[open] { display: flex; }
 .dlg.viewer { width: calc(100vw - 32px); height: calc(100dvh - 32px); max-width: 1600px; }
+.dlg.viewer:not(.video-viewer) { max-width: max(1600px, 90vw); height: 80dvh; }
 .dlg-bar { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 10px 12px 10px 18px; border-bottom: 1px solid var(--rule); flex: none; }
 .dlg-title { margin: 0; font-family: var(--sans); font-size: 15px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .dlg-body { padding: 18px 22px 22px; overflow: auto; flex: 1; min-height: 0; }
@@ -416,9 +421,16 @@ dialog::backdrop { background: rgba(23,37,45,.55); }
 .vw-wrap { position: absolute; left: 0; top: 0; transform-origin: 0 0; }
 .vw-wrap img { width: 100%; height: 100%; display: block; user-select: none; -webkit-user-drag: none; }
 .vw-wrap.px img { image-rendering: pixelated; }
-.vw-lab { position: absolute; top: 8px; left: 8px; font-family: var(--sans); font-size: 12.5px; font-weight: 600; background: rgba(255,255,255,.94); border-radius: 3px; padding: 2px 7px; color: var(--ink-2); pointer-events: none; }
+.vw-lab { position: absolute; top: 8px; left: 8px; max-width: calc(100% - 62px); font-family: var(--sans); font-size: 12.5px; font-weight: 600; background: rgba(255,255,255,.94); border-radius: 3px; padding: 2px 7px; color: var(--ink-2); pointer-events: none; }
 .vw-sub { font-weight: 400; color: var(--slate-tx); }
 .vw-pane.ours .vw-lab { color: var(--green-ink); }
+.vw-fullscreen { position: absolute; top: 8px; right: 8px; display: grid; place-items: center; padding: 0; }
+.vw-fullscreen svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round; }
+.video-viewer .vd-open { display: none; }
+.video-viewer .vd-transport { flex: 1; margin: 0; }
+.video-viewer .vw-panes { display: block; overflow-y: auto; overscroll-behavior-y: contain; }
+.video-viewer .vd-grid { width: min(100%, 720px, 120dvh); margin-inline: auto; grid-template-columns: minmax(0, 1fr); gap: 16px; }
+.viewer :is(img, video):fullscreen { object-fit: contain; background: #000; border-radius: 0; box-shadow: none; image-rendering: auto; }
 .vw-info { flex: none; padding: 8px 16px 10px; border-top: 1px solid var(--rule); }
 .vw-info:empty { display: none; }
 .vw-prompt { margin: 0; font-style: italic; font-size: 14.5px; color: var(--ink-2); }
@@ -507,7 +519,7 @@ dialog::backdrop { background: rgba(23,37,45,.55); }
 @media (orientation: portrait) {
   .vw-panes { grid-template-columns: minmax(0, 1fr); grid-auto-rows: minmax(min(260px, 36dvh), 1fr); overflow-y: auto; overscroll-behavior-y: contain; }
   .vw-panes:not(.zoomed) .vw-stage { touch-action: pan-y; }
-  .vw-lab { position: static; order: -1; padding: 5px 8px; background: transparent; pointer-events: auto; }
+  .vw-lab { position: static; order: -1; max-width: none; padding: 5px 8px; background: transparent; pointer-events: auto; }
   .vw-info { max-height: 20dvh; overflow-y: auto; }
 }
 @media (prefers-reduced-motion: reduce) {

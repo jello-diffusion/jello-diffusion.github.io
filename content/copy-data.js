@@ -8,7 +8,7 @@ window.JELLO_COPY_DATA = {
     "venue": "Preprint",
     "links": {
       "paper": "#",
-      "supplement": "#",
+      "arxiv": "#",
       "code": "#"
     },
     "overviewHeading": "Overview",
@@ -96,11 +96,9 @@ window.JELLO_COPY_DATA = {
   },
   "method": {
     "heading": "Method",
-    "introduction": "JELLO learns where, when, and how often to loop transformer blocks, while adapting pretrained weights to the resulting schedule."
+    "introduction": "JELLO uses NSGA-II to learn where, when, and how often to loop transformer blocks while adapting pretrained weights to the resulting schedules. In each generation, JELLO evaluates candidate schedules for computational cost and image quality, then favors candidates with better Pareto ranks when selecting parents for crossover and mutation. Walk through the full JELLO algorithm below."
   },
   "search": {
-    "heading": "Evolutionary search over loop schedules",
-    "introduction": "JELLO uses the NSGA-II algorithm to learn loop schedules. Each generation, candidates get placed on a pareto frontier of compute and image quality, and produce offspring via crossover and mutation.",
     "labels": {
       "population": "Population",
       "children": "Children",
@@ -208,7 +206,7 @@ window.JELLO_COPY_DATA = {
     "tradeOffNote": "Each line is one method family’s Pareto frontier; faded dots are dominated.",
     "tradeOffAxis": "Compute per image (TMACs, log scale) ↓",
     "tablesHeading": "Tables",
-    "tablesIntroduction": "Learned loops gain more than extra denoising steps do: on MiniT2I, JELLO lifts DPG-Bench from 82.21 to 84.28 and HPSv3 from 8.45 to 10.59 against a no-loop baseline with slightly more compute.",
+    "tablesIntroduction": "Learned loops gain more than extra denoising steps do: on MiniT2I, JELLO lifts DPG-Bench from 82.21 to 84.28 and HPSv3 from 8.45 to 10.59 against a no-loop baseline with slightly more compute. PixelUMM and MiniT2I B/16 (including its MeanFlow variant) are evaluated at 512×512, while both Scale-RAE models generate at 224×224 and RAEv2 at 256×256.",
     "videoTableCaption": "<strong>Text-to-video</strong> on PixelUMM (VBench; <span class=\"m\">176{\\times}320</span> px, 4 s, 24 fps). JELLO is trained on images only.",
     "tableLabels": {
       "changeVsNoLoop": "Show change vs. no loop",
@@ -243,7 +241,7 @@ window.JELLO_COPY_DATA = {
   },
   "schedules": {
     "heading": "Loop schedules",
-    "introduction": "Learned loop schedules differ across backbones, and interact with learned adapters",
+    "introduction": "<p>Learned loop schedules differ across backbones, and interact with learned adapters.</p><p>Select a cell below to explore the learned schedules, or <a href=\"#sx-findings\">explore the findings</a> on the right side. Flip between the learned looping schedule and the impact each learned adapter has using the toggle below.</p>",
     "summaries": {
       "PixelUMM": "Early steps loop the middle blocks (15–25); late steps switch to a few early blocks (4–10).",
       "MiniT2I": "Loops sparingly (+6% block calls): a middle span at the first step, a few single blocks repeated 3–4× right after, then almost nothing.",

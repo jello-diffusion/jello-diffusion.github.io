@@ -147,8 +147,9 @@
     svg.innerHTML = `<defs>
         <clipPath id="tz-cb"><rect class="tz-cbr" rx="6"/></clipPath><clipPath id="tz-cn"><rect class="tz-cnr" rx="6"/></clipPath>
         <clipPath id="tz-ct"><rect ${Object.entries(R4(G.tile)).map(([k, v]) => `${k}="${v}"`).join(" ")} rx="4"/></clipPath>
-        <marker id="tz-ah" viewBox="0 0 10 10" refX="7" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse"><path d="M0,1 L9,5 L0,9 z" class="tz-ahp"/></marker>
-        <marker id="tz-ahh" viewBox="0 0 10 10" refX="7" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse"><path d="M0,1 L9,5 L0,9 z" class="tz-ahp hot"/></marker>
+        <!-- Anchor the shaft in the wide part of the head to hide its rounded cap. -->
+        <marker id="tz-ah" viewBox="0 0 10 10" refX="6" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse"><path d="M0,1 L9,5 L0,9 z" class="tz-ahp"/></marker>
+        <marker id="tz-ahh" viewBox="0 0 10 10" refX="6" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse"><path d="M0,1 L9,5 L0,9 z" class="tz-ahp hot"/></marker>
       </defs>`;
     const gDia = (E.dia = S("g", { class: "tz-dia" }, svg)); // everything that fades out for the comparison
     const arrow = (d) => {

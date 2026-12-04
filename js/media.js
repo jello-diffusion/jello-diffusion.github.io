@@ -1,7 +1,7 @@
 // Abstract glossary, Fig. 2a samples beside it, gallery with detail panel, synced real videos, BibTeX footer,
 // section headings and verbatim excerpts, rail.
 (() => {
-  const { P, D, SUPP, copy, $, $$, H, asset, full, adapted, RM, findSec, math, citeCards, bindCards, seg, tabs, openViewer, esc, plain, bbSort, whenNear } = JC;
+  const { P, D, SUPP, copy, $, $$, H, asset, full, adapted, RM, findSec, math, citeCards, bindCards, seg, tabs, openViewer, openVideoViewer, esc, plain, bbSort, whenNear } = JC;
 
   bindCards($(".authors"), "a[href]", (link) =>
     `<span class="gc-h" aria-hidden="true">${esc(link.textContent)}</span>${esc(link.hostname)}`
@@ -144,17 +144,26 @@
       </div>
       <p class="vd-prompt"></p>`;
     seg($(".vd-k", host), copy.video.sampleLabels.map((label, k) => ({ value: k, label: esc(label) })), st.k, (v) => { st.k = v; load(); }, "Seed");
-    const grid = $(".vd-grid", host), range = $(".vd-range", host), tlab = $(".vd-t", host), playBtn = $(".vd-play", host);
+    const grid = $(".vd-grid", host), transport = $(".vd-transport", host);
+    const range = $(".vd-range", transport), tlab = $(".vd-t", transport), playBtn = $(".vd-play", transport);
+    const prompt = $(".vd-prompt", host);
     let vids = [], playing = false, started = false, resume = false, raf = 0, showPosters = false;
+    let comparing = false, solo = null;
     const fps = V.fps;
     function load() {
       const c = V.clips[st.clip];
       const arms = V.arms.filter((a) => st.arms.has(a.arm));
       grid.style.setProperty("--n", arms.length);
-      grid.innerHTML = arms.map((a) => `<figure class="vd${a.ours ? " ours" : ""}"><video muted loop playsinline preload="none" data-poster="${asset(c.posters[a.arm].replace("-0.webp", `-${st.k}.webp`))}" src="${asset(c.files[a.arm][st.k])}" width="${V.size[0]}" height="${V.size[1]}"></video><figcaption><b>${a.name}</b><span>T = ${a.T}, ${a.blockCalls} block calls</span></figcaption></figure>`).join("");
+      grid.innerHTML = arms.map((a) => `<figure class="vd${a.ours ? " ours" : ""}">
+        <div class="vd-stage">
+          <video aria-label="${esc(a.name)}" muted loop playsinline preload="none" data-poster="${asset(c.posters[a.arm].replace("-0.webp", `-${st.k}.webp`))}" src="${asset(c.files[a.arm][st.k])}" width="${V.size[0]}" height="${V.size[1]}"></video>
+          <button type="button" class="vd-open" aria-label="Open video comparison: ${esc(a.name)}"></button>
+        </div>
+        <figcaption><b>${a.name}</b><span>T = ${a.T}, ${a.blockCalls} block calls</span></figcaption>
+      </figure>`).join("");
       vids = $$("video", grid);
       if (showPosters) loadPosters();
-      $(".vd-prompt", host).innerHTML = `“${esc(c.prompt)}” <span class="seed">seed ${c.seed}</span>`;
+      prompt.innerHTML = `“${esc(c.prompt)}” <span class="seed">seed ${c.seed}</span>`;
       range.value = 0; tick(true);
       if (playing) playAll();
     }
@@ -181,13 +190,55 @@
       const t = master().currentTime;
       vids.forEach((v) => {
         v.currentTime = t;
-        v.playbackRate = 2;
-        v.play().catch(() => { if (playing && v === master() && v.paused) pauseAll(); });
+        v.play().catch(() => { if (playing && !solo && v === master() && v.paused) pauseAll(); });
       });
       cancelAnimationFrame(raf);
       tick();
     }
     function pauseAll() { playing = false; playBtn.classList.remove("on"); playBtn.setAttribute("aria-label", "Play"); vids.forEach((v) => v.pause()); cancelAnimationFrame(raf); tick(true); }
+
+    // Give the fullscreen clip its own controls, then resume the comparison from its time.
+    function enterSolo(video) {
+      solo = video;
+      cancelAnimationFrame(raf);
+      video.controls = true;
+      vids.forEach((v) => { if (v !== video) v.pause(); });
+    }
+    function leaveSolo() {
+      if (!solo) return;
+      const { currentTime, paused } = solo;
+      solo.controls = false;
+      solo.playbackRate = 1;
+      solo.muted = true;
+      solo = null;
+      vids.forEach((v) => { v.currentTime = currentTime; });
+      if (paused) pauseAll();
+      else playAll();
+    }
+    grid.addEventListener("fullscreenchange", () => {
+      const video = document.fullscreenElement;
+      if (vids.includes(video)) enterSolo(video);
+      else leaveSolo();
+    });
+    grid.addEventListener("webkitbeginfullscreen", (e) => enterSolo(e.target), true);
+    grid.addEventListener("webkitendfullscreen", leaveSolo, true);
+    grid.addEventListener("click", (e) => {
+      const trigger = e.target.closest(".vd-open");
+      if (comparing || !trigger) return;
+      comparing = true;
+      openVideoViewer({
+        title: esc(V.clips[st.clip].title), info: `<p class="vw-prompt">${prompt.innerHTML}</p>`, grid, transport,
+        restore() {
+          if (solo && solo === document.fullscreenElement) document.exitFullscreen().catch(() => {});
+          else if (solo?.webkitDisplayingFullscreen) solo.webkitExitFullscreen();
+          leaveSolo();
+          comparing = false;
+          if (playing && vids.some((v) => v.paused)) playAll();
+          trigger.focus({ preventScroll: true });
+        },
+      });
+      if (playing && vids.some((v) => v.paused)) playAll();
+    });
     playBtn.addEventListener("click", () => (playing ? pauseAll() : playAll()));
     function seekFrame(frame) {
       started = true;
@@ -209,6 +260,7 @@
       loadPosters();
     });
     if (!RM) new IntersectionObserver(([entry]) => {
+      if (comparing) return;
       if (entry.isIntersecting && (!started || resume)) playAll();
       else if (!entry.isIntersecting && playing) { resume = true; pauseAll(); }
     }).observe(grid);
@@ -258,10 +310,8 @@
   if (window.JELLO_LIVE_COPY) {
     $("#h-method").innerHTML = copy.method.heading;
     $("#x-method").innerHTML = `<p class="lede">${copy.method.introduction}</p>`;
-    $("#h-search").innerHTML = copy.search.heading;
-    $("#x-select").innerHTML = copy.search.introduction;
     $("#h-sched").innerHTML = copy.schedules.heading;
-    $("#x-pattern").innerHTML = copy.schedules.introduction;
+    $("#x-pattern").innerHTML = JC.paras(copy.schedules.introduction);
   }
   $$("#method, #schedules").forEach((section) => whenNear(section, () => math(section)));
 

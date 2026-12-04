@@ -104,7 +104,6 @@
       <div class="sx-body">
         <div class="sx-main">
           <div class="sx-ctl"><span class="sx-ctl-l" id="sx-mode-l">${CH.view}</span></div>
-          <p class="sx-map-hint">Select a cell to inspect its values, or <a href="#sx-findings">explore the findings</a>.</p>
           <div class="sx-wrap"><div class="sx-scroll"></div></div>
           <div class="sx-key" aria-hidden="true"></div>
           <p class="sx-read" aria-live="polite"></p>

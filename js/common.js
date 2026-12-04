@@ -198,6 +198,11 @@ window.JC = (() => {
   }
   $("#dlg-close").addEventListener("click", () => dlg.close());
   dlg.addEventListener("click", (e) => { if (e.target === dlg) dlg.close(); });
+  dlg.addEventListener("cancel", (e) => {
+    if (!dlg.contains(document.fullscreenElement)) return;
+    e.preventDefault();
+    document.exitFullscreen().catch(() => {});
+  });
   dlg.addEventListener("close", () => {
     if (onDlgClose) { const f = onDlgClose; onDlgClose = null; f(); }
     dlgBody.innerHTML = "";
@@ -206,12 +211,63 @@ window.JC = (() => {
   });
   const onClose = (f) => (onDlgClose = f);
 
-  // ---------------------------------------------------------------- image viewer: synced zoom and pan
-  // items: [{title, imgs:[{src, full, label, ours, sub}], info}]
+  // ---------------------------------------------------------------- media viewer
+  function viewerFrame(title, cls = "") {
+    const body = openDialog(title, `viewer ${cls}`);
+    return {
+      tools: H("div", { class: "vw-tools" }, null, body),
+      panes: H("div", { class: "vw-panes" }, null, body),
+      details: H("div", { class: "vw-info" }, null, body),
+    };
+  }
+  function fullscreenButton(media, label, stage) {
+    if (!document.fullscreenEnabled && !media.webkitEnterFullscreen) return null;
+    const button = H("button", {
+      type: "button", class: "v-btn vw-fullscreen", title: "Fullscreen", "aria-label": `Fullscreen: ${label}`,
+    }, EXPAND, stage);
+    button.addEventListener("click", async () => {
+      try {
+        if (document.fullscreenEnabled) await media.requestFullscreen();
+        else media.webkitEnterFullscreen();
+      } catch {
+        $("#live").textContent = "Fullscreen is unavailable for this item.";
+      }
+    });
+    return button;
+  }
+
+  function openVideoViewer({ title, info, grid, transport, restore }) {
+    const parent = grid.parentElement;
+    const height = transport.getBoundingClientRect().bottom - grid.getBoundingClientRect().top;
+    const placeholder = H("div", { style: `height:${height}px`, "aria-hidden": "true" });
+    grid.before(placeholder);
+    const { tools, panes, details } = viewerFrame(title, "video-viewer");
+    // A state-preserving move keeps the live players and shared transport in sync.
+    const move = (to, node, before = null) => {
+      if (to.moveBefore) to.moveBefore(node, before);
+      else to.insertBefore(node, before);
+    };
+    move(tools, transport);
+    move(panes, grid);
+    details.innerHTML = info;
+    const buttons = $$("video", grid).map((video) => {
+      if (video.preload === "none") video.preload = "metadata";
+      return fullscreenButton(video, video.getAttribute("aria-label"), video.parentElement);
+    });
+    onClose(() => {
+      buttons.forEach((button) => button?.remove());
+      move(parent, grid, placeholder);
+      move(parent, transport, placeholder);
+      placeholder.remove();
+      restore();
+    });
+  }
+
+  // Images share the same zoom and pan. Items: [{title, imgs:[{src, full, label, ours, sub}], info}]
   function openViewer(items, i0 = 0) {
     let i = i0;
-    const body = openDialog("", "viewer");
-    body.innerHTML = `<div class="vw-tools">
+    const { tools, panes, details } = viewerFrame("");
+    tools.innerHTML = `
         <div class="vw-nav" role="group" aria-label="Image sets" ${items.length < 2 ? "hidden" : ""}>
           <button type="button" class="v-btn" data-a="prev" aria-label="Previous">‹</button><span class="vw-count num"></span><button type="button" class="v-btn" data-a="next" aria-label="Next">›</button>
         </div>
@@ -219,13 +275,10 @@ window.JC = (() => {
           <button type="button" class="v-btn" data-a="out" aria-label="Zoom out">−</button><span class="vw-zoom num">100%</span><button type="button" class="v-btn" data-a="in" aria-label="Zoom in">+</button>
           <button type="button" class="v-btn v-text" data-a="fit">Fit</button><button type="button" class="v-btn v-text" data-a="px">1:1</button>
         </div>
-        <span class="vw-hint">Double-click to zoom. Drag to pan all images together.</span>
-      </div>
-      <div class="vw-panes"></div><div class="vw-info"></div>`;
-    const panes = $(".vw-panes", body);
+        <span class="vw-hint">Double-click to zoom. Drag to pan all images together.</span>`;
     const portrait = matchMedia("(orientation: portrait)");
     let z = 1, x = 0, y = 0, fit = 1, nat = { w: 512, h: 512 };
-    const zoomLab = $(".vw-zoom", body);
+    const zoomLab = $(".vw-zoom", tools);
     const apply = () => {
       $$(".vw-wrap", panes).forEach((w) => { w.style.transform = `translate(${x}px,${y}px) scale(${z})`; w.classList.toggle("px", z / fit > 1.6 || z > 1.5); });
       panes.classList.toggle("zoomed", z > fit);
@@ -237,14 +290,15 @@ window.JC = (() => {
     function load() {
       const it = items[i];
       $("#dlg-title").innerHTML = it.title;
-      $(".vw-count", body).textContent = items.length > 1 ? `${i + 1} / ${items.length}` : "";
+      $(".vw-count", tools).textContent = items.length > 1 ? `${i + 1} / ${items.length}` : "";
       panes.style.setProperty("--n", it.imgs.length);
       panes.innerHTML = it.imgs.map((m) => `<div class="vw-pane${m.ours ? " ours" : ""}"><div class="vw-stage" tabindex="0"><div class="vw-wrap"><img alt="${esc(m.label || "")}" draggable="false"></div></div><span class="vw-lab">${m.label || ""}${m.sub ? ` <span class="vw-sub">${m.sub}</span>` : ""}</span></div>`).join("");
-      $(".vw-info", body).innerHTML = it.info || "";
+      details.innerHTML = it.info || "";
       const imgs = $$("img", panes);
       let first = true;
       imgs.forEach((img, k) => {
         const m = it.imgs[k];
+        fullscreenButton(img, plain(m.label || "Image"), img.closest(".vw-stage"));
         img.onload = () => {
           if (first) { first = false; nat = { w: img.naturalWidth, h: img.naturalHeight }; $$(".vw-wrap", panes).forEach((w) => { w.style.width = nat.w + "px"; w.style.height = nat.h + "px"; }); doFit(); }
           if (m.full && img.dataset.stage !== "full") { // swap in the original once the proxy is up
@@ -262,9 +316,13 @@ window.JC = (() => {
           const r = st.getBoundingClientRect();
           zoomAt(Math.exp(-e.deltaY * 0.0018), e.clientX - r.left, e.clientY - r.top);
         }, { passive: false });
-        st.addEventListener("dblclick", (e) => { const r = st.getBoundingClientRect(); zoomAt(2, e.clientX - r.left, e.clientY - r.top); });
+        st.addEventListener("dblclick", (e) => {
+          if (e.target.closest(".vw-fullscreen")) return;
+          const r = st.getBoundingClientRect(); zoomAt(2, e.clientX - r.left, e.clientY - r.top);
+        });
         let drag = null;
         st.addEventListener("pointerdown", (e) => {
+          if (e.target.closest(".vw-fullscreen")) return;
           if (e.pointerType === "touch" && portrait.matches && z <= fit) return;
           drag = { px: e.clientX, py: e.clientY, x, y };
           st.setPointerCapture(e.pointerId);
@@ -276,6 +334,7 @@ window.JC = (() => {
         st.addEventListener("pointercancel", up);
         st.addEventListener("lostpointercapture", up);
         st.addEventListener("keydown", (e) => {
+          if (e.target !== st) return;
           const { W, H: Hh } = stageSize();
           if (e.key === "+" || e.key === "=") zoomAt(1.25, W / 2, Hh / 2);
           else if (e.key === "-") zoomAt(0.8, W / 2, Hh / 2);
@@ -285,7 +344,7 @@ window.JC = (() => {
         });
       });
     }
-    body.addEventListener("click", (e) => {
+    tools.addEventListener("click", (e) => {
       const b = e.target.closest("[data-a]"); if (!b) return;
       const { W, H: Hh } = stageSize();
       const a = b.dataset.a;
@@ -551,7 +610,7 @@ window.JC = (() => {
   }
 
   return { P, D, SUPP, copy, formatCopy, paras, asset, math, adapted, floatLabel, RM, touchClick, $, $$, S, H, esc, sleep, full, K, mulberry32, findSec, blocksOf, excerpt, sent, secNum,
-    tip, bindCards, citeCards, openDialog, onClose, openViewer, expandInto, EXPAND, seg, tabs, schedule, ranges, fmtR, blockStack, runPass,
+    tip, bindCards, citeCards, openDialog, onClose, openViewer, openVideoViewer, expandInto, EXPAND, seg, tabs, schedule, ranges, fmtR, blockStack, runPass,
     parseTable, plainMethod, rail, whenNear, loadScript, loadStyle, fillText, secHead, xsrc, plain, bbRank, bbSort };
 })();
 JC.fillText();
