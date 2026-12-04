@@ -341,6 +341,7 @@
   function arrow(a, [p, hot]) {
     a.live.style.strokeDashoffset = (a.L * (1 - p)).toFixed(1);
     op(a.live, hot && p > 0 ? 1 : 0);
+    setA(a.base, "marker-end", hot && p === 1 ? "url(#tz-ahh)" : "url(#tz-ah)");
     if (hot && p > 0 && p < 1) { const q = a.live.getPointAtLength(a.L * p); setA(a.dot, "cx", q.x.toFixed(1)); setA(a.dot, "cy", q.y.toFixed(1)); op(a.dot, 1); } else op(a.dot, 0);
   }
   function apply(f) {
