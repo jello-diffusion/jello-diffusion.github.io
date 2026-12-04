@@ -234,11 +234,10 @@
   if (algOld) { algOld.innerHTML = ""; const d = algOld.closest("details"); (d || algOld).hidden = true; }
 
   const GA = copy.search; // content/05-search.md
-  const N = GA.notes, KEY = GA.key, PG = GA.playground;
+  const KEY = GA.key, PG = GA.playground;
   const STEP_LINES = [[1, 2], [], [3, 4], [5, 6], [7, 8, 9], [9], [10, 11], [12, 13], [14]];
 
   const SNAPS = engine.buildTrace();
-  const ids = (n) => n.map((i) => `#${i}`).join(", ");
   const idl = (i) => `<b class="st-id">#${i}</b>`;
   const frontWord = (r) => (r === 1 ? "front 1" : `front ${r}`);
 
@@ -396,67 +395,38 @@
       if (on && d) d.parentNode.appendChild(d);
     }
 
-    // ------------------------------------------------------------ bench (what happens right now) + narration
+    // ------------------------------------------------------------ bench (what happens right now)
     const chip = (id, extra = "", cls = "") => `<span class="st-chip ${cls}">${idl(id)}${extra ? ` <span class="st-chip-x">${extra}</span>` : ""}</span>`;
     let benchCell = 11;
     const big = (Sx, o = {}) => gridSVG(Sx, { cell: benchCell, rowsMax: Sx.length, ...o });
     function benchHTML(s) {
       const u = s.ui, st = s.st;
-      if (s.step === 0) return { note: formatCopy(N.start, { baseline: idl(1) }) };
-      if (s.step === 1) return { note: formatCopy(N.startingScores, { front: ids(s.front) }) };
-      if (s.step === 2) return { note: N.newGeneration };
       if (u.tour) {
         const row = (t, who) => `<div class="st-tour ${who}"><span class="st-tl">${adapted(`Tournament for parent ${who}`)}</span>${t.cont.map((k) => chip(k, frontWord(t.rank[k]) + (t.crowd[k] === Infinity ? ", end point" : ""), k === t.win ? "win-" + who : "")).join("")}</div>`;
-        const winner = (t, who) => {
-          const rank = t.rank[t.win];
-          const tied = t.cont.filter((id) => t.rank[id] === rank).length > 1;
-          return formatCopy(N.tournamentWinner, { parent: who, candidate: idl(t.win), reason: tied ? N.winsTie : formatCopy(N.winsOnRank, { rank }) });
-        };
-        return { html: row(u.tour[0], "a") + row(u.tour[1], "b"), note: formatCopy(N.tournament, {
-          parentA: winner(u.tour[0], "a"), parentB: winner(u.tour[1], "b"),
-        }) };
+        return row(u.tour[0], "a") + row(u.tour[1], "b");
       }
       if (u.kids && !u.mut && s.step === 4) {
-        if (!u.xo) return { html: `<div class="st-xo">${fig(st[u.a].S, `parent a ${idl(u.a)}`, "a")}${fig(st[u.b].S, `parent b ${idl(u.b)}`, "b")}<span class="st-arr">${arrow}</span>${fig(u.kids[0], adapted("copy of a"), "a")}${fig(u.kids[1], adapted("copy of b"), "b")}</div>`, note: formatCopy(N.noCrossover, { parentA: idl(u.a), parentB: idl(u.b) }) };
+        if (!u.xo) return `<div class="st-xo">${fig(st[u.a].S, `parent a ${idl(u.a)}`, "a")}${fig(st[u.b].S, `parent b ${idl(u.b)}`, "b")}<span class="st-arr">${arrow}</span>${fig(u.kids[0], adapted("copy of a"), "a")}${fig(u.kids[1], adapted("copy of b"), "b")}</div>`;
         const x = u.xo, B = TOY.B, oa = (t, b) => (t * B + b < x.cut ? "a" : "b"), ob = (t, b) => (t * B + b < x.cut ? "b" : "a");
-        const otherParent = x.gridFrom === "a" ? "b" : "a";
-        const otherSteps = otherParent === "a" ? x.Ta : x.Tb;
-        const resampling = otherSteps === x.T ? "" : " " + formatCopy(N.resampling, { parent: otherParent, from: otherSteps, to: x.T });
-        return { html: `<div class="st-xo">${fig(x.A, `parent a ${idl(u.a)}`, "a", { cut: x.cut, orig: () => "a" })}${fig(x.Bx, `parent b ${idl(u.b)}`, "b", { cut: x.cut, orig: () => "b" })}<span class="st-arr">${arrow}</span>${fig(x.kids[0], adapted("child 1"), "", { cut: x.cut, orig: oa })}${fig(x.kids[1], adapted("child 2"), "", { cut: x.cut, orig: ob })}</div>`, note: formatCopy(N.crossover, {
-          resampling,
-        }) };
+        return `<div class="st-xo">${fig(x.A, `parent a ${idl(u.a)}`, "a", { cut: x.cut, orig: () => "a" })}${fig(x.Bx, `parent b ${idl(u.b)}`, "b", { cut: x.cut, orig: () => "b" })}<span class="st-arr">${arrow}</span>${fig(x.kids[0], adapted("child 1"), "", { cut: x.cut, orig: oa })}${fig(x.kids[1], adapted("child 2"), "", { cut: x.cut, orig: ob })}</div>`;
       }
       if (u.mut) {
-        const parts = [], notes = [];
+        const parts = [];
         u.mut.forEach((m, k) => {
           if (!m) return;
           parts.push(`<div class="st-mut">${fig(m.before, adapted(`child ${k + 1} before`), "")}<span class="st-arr">${arrow}</span>${fig(m.after, adapted(`child ${k + 1} after`), "", { changed: m.Tch ? null : m.edit && m.edit.cells })}</div>`);
-          if (m.edit) notes.push(formatCopy(N.mutation, { child: k + 1, edit: m.edit.desc }));
-          if (m.Tch) notes.push(formatCopy(N.mutationSteps, { child: k + 1, from: m.Tch.from, to: m.Tch.to }));
         });
-        return { html: `<div class="st-muts">${parts.join("")}</div>`, note: notes.join(" ") };
+        return `<div class="st-muts">${parts.join("")}</div>`;
       }
       if (u.acc) {
         const html = u.acc.map((r, k) => `<div class="st-acc ${r.status}">${fig(r.S, adapted(`child ${k + 1}`), "")}<span class="st-acc-t">${r.status === "added" ? adapted(`kept as ${idl(r.id)}, adapter copied from ${idl(u.a)}`) : r.status === "full" ? adapted("not needed: the list is full") : adapted(`discarded: same schedule as ${idl(r.of)}`)}</span></div>`).join("");
-        const nAdd = u.acc.filter((r) => r.status === "added").length, rej = u.acc.filter((r) => r.status === "dupPop" || r.status === "dupOff");
-        return { html: `<div class="st-accs">${html}</div>`, note: formatCopy(N.children, {
-          newChildren: nAdd === 2 ? N.keepBoth : nAdd ? N.keepOne : N.keepNone,
-          duplicates: rej.length === 2 ? " " + N.bothDuplicates : rej.length ? " " + N.oneDuplicate : "",
-        }) };
+        return `<div class="st-accs">${html}</div>`;
       }
-      if (u.adapt) return { note: N.adaptation };
-      if (u.phase === "score") return { note: N.scores };
       if (u.phase === "rank") {
         const outs = u.rows.filter((r) => r.fate === "out").flatMap((r) => r.ids);
-        const html = `<ol class="st-fronts">${u.rows.filter((r) => r.fate !== "out").map((r, k) => `<li class="${r.fate}"><span class="st-fl">${adapted(`Front ${k + 1}`)}</span>${r.ids.map((i) => chip(i, r.fate === "split" ? (r.crowd[i] === Infinity ? "end point" : `crowding ${r.crowd[i].toFixed(2)}`) : "", r.fate === "split" ? (r.kept.includes(i) ? "kept" : "cut") : r.fate === "in" ? "kept" : "cut")).join("")}<span class="st-fate">${r.fate === "in" ? adapted(`kept whole (${r.upto} of ${TOY.P})`) : r.fate === "split" ? adapted(`${r.slots} slot${r.slots > 1 ? "s" : ""} left: keep the most widely spaced`) : ""}</span></li>`).join("")}${outs.length ? `<li class="out"><span class="st-fl">${adapted("Later fronts")}</span>${outs.map((k) => chip(k, "", "cut")).join("")}<span class="st-fate">${adapted("no room left")}</span></li>` : ""}</ol>`;
-        const split = u.rows.find((r) => r.fate === "split");
-        return { html, note: formatCopy(N.selection, {
-          tieBreak: split ? " " + N.tieBreak : "",
-        }) };
+        return `<ol class="st-fronts">${u.rows.filter((r) => r.fate !== "out").map((r, k) => `<li class="${r.fate}"><span class="st-fl">${adapted(`Front ${k + 1}`)}</span>${r.ids.map((i) => chip(i, r.fate === "split" ? (r.crowd[i] === Infinity ? "end point" : `crowding ${r.crowd[i].toFixed(2)}`) : "", r.fate === "split" ? (r.kept.includes(i) ? "kept" : "cut") : r.fate === "in" ? "kept" : "cut")).join("")}<span class="st-fate">${r.fate === "in" ? adapted(`kept whole (${r.upto} of ${TOY.P})`) : r.fate === "split" ? adapted(`${r.slots} slot${r.slots > 1 ? "s" : ""} left: keep the most widely spaced`) : ""}</span></li>`).join("")}${outs.length ? `<li class="out"><span class="st-fl">${adapted("Later fronts")}</span>${outs.map((k) => chip(k, "", "cut")).join("")}<span class="st-fate">${adapted("no room left")}</span></li>` : ""}</ol>`;
       }
-      if (u.phase === "next") return { note: N.survivors };
-      if (u.final) return { note: formatCopy(N.result, { front: ids(s.front) }) };
-      return { note: "" };
+      return "";
     }
     const arrow = `<svg viewBox="0 0 30 12" aria-hidden="true"><path d="M1 6h25 M21 2l5 4-5 4"/></svg>`;
     const fig = (Sx, cap, who, o = {}) => `<figure class="st-fig ${who ? "who-" + who : ""}">${big(Sx, o)}<figcaption>${cap}</figcaption></figure>`;
@@ -468,17 +438,29 @@
       if (snapshot.step === 8) return adapted(formatCopy(GA.labels.finished, { total: TOY.G }));
       return adapted(formatCopy(GA.labels.generation, { generation: snapshot.gen, total: TOY.G }));
     }
+    const phaseForStep = ["start", "startingScores", "children", "children", "children", "children", "adaptation", "selection", "result"];
+    const summaries = SNAPS.map((snapshot) => {
+      const phase = snapshot.ui.phase === "score" ? "scores" : phaseForStep[snapshot.step];
+      const { title, text } = GA.phases[phase];
+      return { title: adapted(title), text: adapted(text), generation: generationLabel(snapshot) };
+    });
+    let currentSummary;
+    function updateSummary(summary) {
+      if (summary.title !== currentSummary?.title) nowH.innerHTML = summary.title;
+      if (summary.generation !== currentSummary?.generation) genEl.innerHTML = summary.generation;
+      if (summary.text !== currentSummary?.text) nowT.innerHTML = summary.text;
+      currentSummary = summary;
+    }
     function render(animate = true) {
       const s = SNAPS[i], u = s.ui;
       root.classList.toggle("st-still", !animate || RM);
       range.value = i;
       range.style.setProperty("--p", `${(i / (SNAPS.length - 1)) * 100}%`);
       countEl.textContent = `${i + 1} / ${SNAPS.length}`;
-      genEl.innerHTML = generationLabel(s);
+      updateSummary(summaries[i]);
       root.dataset.step = s.step;
       const lines = LINE_OF(s);
       algLines.forEach((li) => { const on = lines.includes(+li.dataset.line); li.classList.toggle("st-cur", on); li.setAttribute("aria-current", on ? "step" : "false"); });
-      nowH.innerHTML = adapted(GA.stepTitles[s.step]);
 
       // roles of each candidate in this snapshot
       const role = (id) => {
@@ -528,28 +510,42 @@
         S("text", { class: "st-frlt", x: PL.x(c.C), y: k ? PL.y(c.R) + 30 : PL.y(c.R) - 20, "text-anchor": "middle" }, PL.frl).textContent = `front ${k + 1}`;
       });
       // bench
-      const b = benchHTML(s);
-      nowT.innerHTML = b.note ? adapted(b.note) : "";
-      bench.innerHTML = b.html || "";
-      bench.hidden = !b.html;
+      const diagrams = benchHTML(s);
+      bench.innerHTML = diagrams;
+      bench.hidden = !diagrams;
     }
     function go(n, animate = true) { i = Math.max(0, Math.min(SNAPS.length - 1, n)); render(animate); }
     const playBtn = $("[data-a=play]", root);
-    const stop = () => { clearInterval(timer); timer = null; playBtn.textContent = "Play"; playBtn.setAttribute("aria-pressed", "false"); };
+    let started = false, resume = false;
+    const stop = () => {
+      clearInterval(timer);
+      timer = null;
+      playBtn.textContent = "Play";
+      playBtn.setAttribute("aria-pressed", "false");
+      nowBox.setAttribute("aria-live", "polite");
+    };
+    const play = () => {
+      started = true;
+      resume = false;
+      nowBox.setAttribute("aria-live", "off");
+      if (i >= SNAPS.length - 1) go(0);
+      playBtn.textContent = "Pause";
+      playBtn.setAttribute("aria-pressed", "true");
+      timer = setInterval(() => {
+        go(i + 1);
+        if (i === SNAPS.length - 1) stop();
+      }, 550);
+    };
+    const pauseForInput = () => { started = true; resume = false; stop(); };
     root.addEventListener("click", (e) => {
       const li = e.target.closest(".st-alg li[data-line]");
-      if (li) { stop(); jumpTo(+li.dataset.line); return; }
+      if (li) { pauseForInput(); jumpTo(+li.dataset.line); return; }
       const b = e.target.closest("button"); if (!b || !root.contains(b)) return;
-      if (b.dataset.a === "back") { stop(); go(i - 1); }
-      if (b.dataset.a === "next") { stop(); go(i + 1); }
-      if (b.dataset.a === "play") {
-        if (timer) return stop();
-        if (i >= SNAPS.length - 1) go(0);
-        playBtn.textContent = "Pause"; playBtn.setAttribute("aria-pressed", "true");
-        timer = setInterval(() => (i >= SNAPS.length - 1 ? stop() : go(i + 1)), RM ? 2600 : 2000);
-      }
+      if (b.dataset.a === "back") { pauseForInput(); go(i - 1); }
+      if (b.dataset.a === "next") { pauseForInput(); go(i + 1); }
+      if (b.dataset.a === "play") timer ? stop() : play();
     });
-    range.addEventListener("input", () => { stop(); go(+range.value); });
+    range.addEventListener("input", () => { pauseForInput(); go(+range.value); });
     // a line jumps to its next occurrence in this generation, else the first in this generation, else anywhere
     function jumpTo(line) {
       const hit = (s) => LINE_OF(s).includes(line), cur = SNAPS[i];
@@ -558,8 +554,8 @@
     }
     root.addEventListener("keydown", (e) => {
       if (e.target.tagName === "INPUT") return;
-      if (e.key === "ArrowRight") { e.preventDefault(); stop(); go(i + 1); }
-      if (e.key === "ArrowLeft") { e.preventDefault(); stop(); go(i - 1); }
+      if (e.key === "ArrowRight") { e.preventDefault(); pauseForInput(); go(i + 1); }
+      if (e.key === "ArrowLeft") { e.preventDefault(); pauseForInput(); go(i - 1); }
     });
     function layout() {
       benchCell = Math.max(7, Math.min(12, Math.floor((bench.parentElement.clientWidth - 124) / (4 * TOY.B))));
@@ -569,14 +565,11 @@
     }
 
     // Measure all distinct summaries in one layout pass.
-    const summaries = [...new Set(SNAPS.map((snapshot) => {
-      const note = benchHTML(snapshot).note;
-      return `<div class="st-now">
-        <p class="st-now-h">${adapted(GA.stepTitles[snapshot.step])}</p>
-        <p class="st-gen num">${generationLabel(snapshot)}</p>
-        <p class="st-now-t">${note ? adapted(note) : ""}</p>
-      </div>`;
-    }))].join("");
+    const summaryMarkup = [...new Set(summaries.map(({ title, text, generation }) => `<div class="st-now">
+        <p class="st-now-h">${title}</p>
+        <p class="st-gen num">${generation}</p>
+        <p class="st-now-t">${text}</p>
+      </div>`))].join("");
     function lockSummaryHeight() {
       nowBox.style.minHeight = "";
       if (matchMedia("(max-width: 860px)").matches) return;
@@ -584,7 +577,7 @@
       const measure = H("div", {
         "aria-hidden": "true",
         style: `position:absolute;visibility:hidden;width:${width}px`,
-      }, summaries, nowBox);
+      }, summaryMarkup, nowBox);
       nowBox.style.minHeight = Math.ceil(Math.max(...Array.from(measure.children, (child) => child.getBoundingClientRect().height))) + "px";
       measure.remove();
     }
@@ -593,6 +586,10 @@
     math(algBox);
     citeCards(algBox);
     layout();
+    if (!RM) new IntersectionObserver(([entry]) => {
+      if (entry.isIntersecting && (!started || resume)) play();
+      else if (!entry.isIntersecting && timer) { resume = true; stop(); }
+    }).observe(root);
     if (document.fonts?.status === "loading") document.fonts.ready.then(lockSummaryHeight);
     let lastW = root.getBoundingClientRect().width, rt = 0;
     new ResizeObserver(([entry]) => {
@@ -602,7 +599,7 @@
       clearTimeout(rt);
       rt = setTimeout(layout, 120);
     }).observe(root);
-    window.__stGo = (n) => { stop(); go(n, false); };
+    window.__stGo = (n) => { pauseForInput(); go(n, false); };
     window.__stLen = SNAPS.length;
   })();
 

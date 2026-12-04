@@ -28,36 +28,19 @@
     }
   }
 
-  // ================================================================ narration
-  const firstLoops = rangesOf(1);
-  const narration = copy.teaser.narration;
-  const L = copy.teaser.labels; // content/02-teaser.md
-  const NAR = {
-    ...narration,
-    loop: formatCopy(narration.loop, { repetitions: times(firstLoops[0].runs) }),
-    loopRest: firstLoops.length > 1
-      ? formatCopy(narration.loopRest, { blocks: blocksText(firstLoops.slice(1)).replace(/^b/, "B") })
-      : "",
-    final: formatCopy(narration.final, { steps: T }),
-  };
-  // fast steps 3..T: one sentence per run of steps that share a schedule, generated from the data
+  const L = copy.teaser.labels;
+  const CH = copy.teaser.chapters.map((c) => formatCopy(c, { last: T }));
+  const captions = copy.teaser.narration.map((caption) => formatCopy(caption, { last: T }));
+
+  // Keep the visual timing of groups of steps that share a schedule.
   const groups = [];
-  for (let k = 3; k <= T; k++) { const g = groups.at(-1); if (g && g.sig === sig(k)) g.b = k; else groups.push({ a: k, b: k, sig: sig(k) }); }
-  let sawChange = false;
-  groups.forEach((g) => {
-    const steps = g.a === g.b ? `Step ${g.a}` : `Steps ${g.a}–${g.b}`, gs = rangesOf(g.a);
-    if (!gs.length) { g.text = `${steps}: no block loops, every block runs once${sawChange ? "" : "; the schedule changes from step to step"}.`; sawChange = true; }
-    else {
-      const rr = [...new Set(gs.map((x) => x.runs))];
-      const only = gs.length === 1 && gs[0].a === gs[0].b ? "only " : "";
-      g.text = rr.length === 1 ? `${steps}: ${only}${blocksText(gs)} ${gs.length === 1 && gs[0].a === gs[0].b ? "runs" : "run"} ${times(rr[0])}.`
-        : `${steps}: ${gs.map((x) => `${blocksText([x])} ${times(x.runs)}`).join(", ")}.`;
-    }
-  });
+  for (let k = 3; k <= T; k++) {
+    const g = groups.at(-1);
+    if (g && g.sig === sig(k)) g.b = k;
+    else groups.push({ a: k, b: k, sig: sig(k) });
+  }
 
   // ================================================================ timeline
-  // scene: {ch, kind, k, dur, ...}; chapters for the progress bar
-  const CH = copy.teaser.chapters.map((c) => formatCopy(c, { last: T }));
   const PROF = {
     narrated: { lead: 1.1, blk: 0.1, loopRun: 0.16, hold1: 1.9, hold2: 1.2, tail: 0.6 },
     medium: { lead: 0.25, blk: 0.035, loopRun: 0.075, tail: 0.25 },
@@ -75,7 +58,7 @@
         list.push({ b, r, R, t0: t, d }); t += d;
       }
     }
-    return { list, end: t, dur: t + p.tail, first };
+    return { list, dur: t + p.tail };
   }
   const SC = [];
   const add = (ch, kind, dur, o = {}) => SC.push({ ch, kind, dur, ...o });
@@ -92,17 +75,18 @@
   add(4, "upd", 1.1, { k: 2, mode: "medium" });
   for (let k = 3; k <= T; k++) {
     const g = groups.find((x) => k >= x.a && k <= x.b);
-    if (k === g.a) add(5, "hold", g.b - g.a < 2 ? 1.3 : 0.8, { k, g, mode: "fast" });
-    add(5, "in", 0.08, { k, g, mode: "fast" });
-    const tk = ticks(k, PROF.fast); add(5, "pass", tk.dur, { k, g, tk, mode: "fast" });
-    add(5, "out", 0.11, { k, g, mode: "fast" });
-    add(5, "upd", 0.13, { k, g, mode: "fast" });
+    if (k === g.a) add(5, "hold", g.b - g.a < 2 ? 1.3 : 0.8, { k });
+    add(5, "in", 0.08, { k });
+    const tk = ticks(k, PROF.fast); add(5, "pass", tk.dur, { k, tk });
+    add(5, "out", 0.11, { k });
+    add(5, "upd", 0.13, { k });
   }
   add(6, "final", 2.6, { k: T });
   add(6, "compare", 5.2, { k: T });
   let acc = 0;
   SC.forEach((s) => { s.t0 = acc; acc += s.dur; });
   const TOTAL = acc;
+  const PLAYBACK_RATE = 3;
   const chStart = CH.map((_, i) => SC.find((s) => s.ch === i).t0);
   const chEnd = CH.map((_, i) => (i + 1 < CH.length ? chStart[i + 1] : TOTAL));
 
@@ -242,13 +226,13 @@
     return {
       k, ch: 0, big: [TR.noise, null, 0], bigOp: 1, fly: null, tile: null, col: Math.max(1, k),
       blk: new Array(NB).fill(0), hits: new Array(NB).fill(0),
-      arr: { in: [1, 0], out: [1, 0], upd: [1, 0] }, lab: {}, sub: "", theta: 0, stackOp: 1, cmp: 0, bracket: 0,
+      arr: { in: [1, 0], out: [1, 0], upd: [1, 0] }, lab: {}, theta: 0, stackOp: 1, cmp: 0, bracket: 0,
     };
   }
   const prevBig = (k) => (k <= 1 ? TR.noise : X0(k - 1));
   function passState(f, tk, s) {
     const list = tk.list;
-    if (s < (list[0] ? list[0].t0 : 0)) return null;
+    if (s < (list[0] ? list[0].t0 : 0)) return;
     let cur = null;
     for (const x of list) { if (s >= x.t0 && s < x.t0 + x.d) { cur = x; break; } }
     for (let b = 0; b < NB; b++) {
@@ -257,7 +241,6 @@
       if (b < cur.b) { f.blk[b] = 1; f.hits[b] = R > 1 ? R : 0; }
       else if (b === cur.b) { f.blk[b] = cur.r > 0 ? 3 : 2; f.hits[b] = R > 1 ? cur.r + 1 : 0; }
     }
-    return cur;
   }
   function frameAt(t) {
     let i = SC.findIndex((s) => t < s.t0 + s.dur);
@@ -265,12 +248,12 @@
     const sc = SC[i], s = Math.min(sc.dur, Math.max(0, t - sc.t0)), u = s / sc.dur, k = sc.k || 0;
     const f = baseFrame(k);
     f.ch = sc.ch;
-    const narr = sc.mode === "narrated", med = sc.mode === "medium", fast = sc.mode === "fast";
+    const narr = sc.mode === "narrated", med = sc.mode === "medium";
     const chip = (text, op = 1) => (f.lab.chip = { text, op });
     switch (sc.kind) {
       case "noise": {
         f.stackOp = 0.35; f.arr = { in: [0, 0], out: [0, 0], upd: [0, 0] };
-        chip(L.noise, ramp(u, 0.12, 0.3)); f.sub = NAR.noise; f.col = 1;
+        chip(L.noise, ramp(u, 0.12, 0.3)); f.col = 1;
         break;
       }
       case "enter": case "stack": case "adapter": {
@@ -285,38 +268,25 @@
         if (v >= 1) f.lab.tile = { text: L.noise, op: sc.kind === "enter" ? ramp(u, 0.55, 0.7) : 1 };
         if (sc.kind !== "enter") { f.lab.blocks = { op: sc.kind === "stack" ? ramp(u, 0.05, 0.2) : 1 }; f.bracket = f.lab.blocks.op; }
         if (sc.kind === "adapter") { f.lab.adapter = { op: ramp(u, 0.05, 0.2) }; f.theta = 0.5 + 0.5 * Math.sin(Math.min(1, u / 0.6) * Math.PI * 3 - Math.PI / 2); }
-        f.sub = NAR[sc.kind];
         break;
       }
       case "hold": case "in": {
         f.big = [prevBig(k), null, 0]; f.bigOp = k === 1 ? 0.28 : 1;
         f.tile = [XT(k - 1), null, 0];
         f.arr = { in: [sc.kind === "in" ? u : 0, sc.kind === "in" ? 1 : 0], out: [0, 0], upd: [0, 0] };
-        if (med) { f.sub = NAR.step2; chip(L.estimate); f.lab.tile = { text: L.lessNoisy, op: 1 - ramp(u, 0.5, 1) }; }
-        if (fast) f.sub = sc.g.text;
+        if (med) { chip(L.estimate); f.lab.tile = { text: L.lessNoisy, op: 1 - ramp(u, 0.5, 1) }; }
         break;
       }
       case "pass": {
         f.big = [prevBig(k), null, 0]; f.bigOp = k === 1 ? 0.28 : 1;
         f.tile = [XT(k - 1), null, 0];
         f.arr = { in: [1, 0], out: [0, 0], upd: [0, 0] };
-        const cur = passState(f, sc.tk, s);
+        passState(f, sc.tk, s);
         if (narr) {
           const fade = 1 - ramp(s, 0, 0.5);
           f.lab.blocks = { op: fade }; f.lab.adapter = { op: fade }; f.bracket = fade;
           f.lab.tile = { text: L.noise, op: fade };
-          const firstRange = firstLoops[0];
-          const inFirst = cur && cur.b >= firstRange.a && cur.b <= firstRange.b;
-          const pastFirst = !cur ? s >= sc.tk.end : cur.b > firstRange.b;
-          f.sub = pastFirst && NAR.loopRest ? NAR.loopRest : inFirst || pastFirst ? NAR.loop : NAR.pass;
-          if (cur && cur.R > 1) {
-            const text = cur.b === sc.tk.first ? (cur.r === 0 ? `block ${cur.b + 1} runs ${times(cur.R)} at this step` : `block ${cur.b + 1} runs a second time`) : `block ${cur.b + 1}: run ${cur.r + 1} of ${cur.R}`;
-            f.lab.loop = { text, b: cur.b, op: 1 };
-          }
-        } else if (med) {
-          f.sub = NAR.step2; chip(L.estimate);
-          if (cur && cur.R > 1) f.lab.loop = { text: `runs ${times(cur.R)}`, b: cur.b, op: 1 };
-        } else f.sub = sc.g.text;
+        } else if (med) chip(L.estimate);
         break;
       }
       case "out": case "upd": {
@@ -329,10 +299,8 @@
         f.arr = { in: [1, 0], out: [isOut ? (narr ? ramp(u, 0, 0.45) : ramp(u, 0, 0.6)) : 1, isOut ? 1 : 0], upd: [isOut ? 0 : narr ? ramp(u, 0, 0.4) : ramp(u, 0, 0.6), isOut ? 0 : 1] };
         if (narr) {
           chip(L.estimate, isOut ? ramp(u, 0.55, 0.75) : 1);
-          f.sub = isOut ? NAR.out : NAR.update;
           if (!isOut) f.lab.tile = { text: L.lessNoisy, op: ramp(u, 0.45, 0.65) };
-        } else if (med) { f.sub = NAR.step2; chip(L.estimate); }
-        else f.sub = sc.g.text;
+        } else if (med) { chip(L.estimate); }
         break;
       }
       case "final": case "compare": {
@@ -343,7 +311,6 @@
         f.arr = { in: [1, 0], out: [1, 0], upd: [1, 0] };
         f.cmp = isF ? 0 : ease(ramp(u, 0, 0.3));
         chip(L.final, isF ? ramp(u, 0.1, 0.3) : 1 - ramp(u, 0, 0.15));
-        f.sub = isF ? NAR.final : NAR.compare;
         if (!isF) { f.lab.cmpL = { op: ramp(u, 0.25, 0.4) }; f.lab.cmpR = { op: ramp(u, 0.25, 0.4) }; }
         break;
       }
@@ -352,8 +319,8 @@
   }
   // reduced motion: one still per step (0 = noise, T+1 = result), every label visible
   function stillFrame(k) {
-    if (k === 0) { const f = frameAt(chStart[0] + 2); f.stackOp = 1; f.sub = NAR.noise; return f; }
-    if (k > T) { const f = frameAt(TOTAL); f.ch = 6; f.sub = `${NAR.final} ${NAR.compare}`; return f; }
+    if (k === 0) { const f = frameAt(chStart[0] + 2); f.stackOp = 1; return f; }
+    if (k > T) return frameAt(TOTAL);
     const f = baseFrame(k);
     f.ch = k === 1 ? 2 : k === 2 ? 4 : 5;
     f.big = [X0(k), null, 0]; f.tile = [XT(k - 1), null, 0];
@@ -362,9 +329,6 @@
     f.bracket = f.lab.blocks.op;
     if (gs.length) { f.lab.loop = { text: `${blocksText(gs.slice(0, 1))} ${gs[0].a === gs[0].b ? "runs" : "run"} ${times(gs[0].runs)} at this step`, b: gs[0].a, op: 1 }; }
     for (let b = 0; b < NB; b++) f.hits[b] = M[k - 1][b] > 1 ? M[k - 1][b] : 0;
-    const g = groups.find((x) => k >= x.a && k <= x.b);
-    f.sub = k === 1 ? NAR.stillStep1
-      : k === 2 ? NAR.step2 : g.text;
     return f;
   }
 
@@ -435,10 +399,13 @@
     place(E.L.cmpL, { x: G.cmp[0].x + G.cmp[0].w / 2, y: G.cmpLab, a: "t" });
     place(E.L.cmpR, { x: G.cmp[1].x + G.cmp[1].w / 2, y: G.cmpLab, a: "t" });
     // subtitle, step label, progress
-    if (subEl._s !== f.sub) { subEl._s = f.sub; subEl.textContent = f.sub || "\u00a0"; }
     const kk = f.cmp > 0 || f.ch === 6 ? T : f.k;
     if (stepEl._k !== kk) { stepEl._k = kk; stepEl.innerHTML = `<i>t</i> = ${kk} / ${T}`; }
-    if (chapEl._c !== f.ch) { chapEl._c = f.ch; chapEl.textContent = CH[f.ch]; }
+    if (chapEl._c !== f.ch) {
+      chapEl._c = f.ch;
+      chapEl.textContent = CH[f.ch];
+      subEl.textContent = captions[f.ch];
+    }
     cur = f;
   }
   let cur = null;
@@ -448,6 +415,8 @@
     play: `<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M4.5 2.6v10.8L13.2 8z"/></svg>`,
     pause: `<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3.8 2.5h3v11h-3z M9.2 2.5h3v11h-3z"/></svg>`,
     replay: `<svg viewBox="0 0 16 16" aria-hidden="true"><path class="st" d="M3.2 8a4.8 4.8 0 1 0 1.5-3.5"/><path d="M2.6 2.2v3.6h3.6z"/></svg>`,
+    back: `<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M2.5 3h2v10h-2z M13 3v10L5.5 8z"/></svg>`,
+    next: `<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M11.5 3h2v10h-2z M3 3v10l7.5-5z"/></svg>`,
   };
   let stepEl, chapEl;
   if (RM) {
@@ -460,6 +429,8 @@
     ctl.innerHTML = `
       <div class="tz-row">
         <button type="button" class="tz-btn tz-play" aria-label="Play">${ICON.play}</button>
+        <button type="button" class="tz-btn tz-step-btn tz-back" aria-label="Previous animation step" title="Previous step">${ICON.back}</button>
+        <button type="button" class="tz-btn tz-step-btn tz-next" aria-label="Next animation step" title="Next step">${ICON.next}</button>
         <div class="tz-prog" role="slider" tabindex="0" aria-label="Playback position" aria-valuemin="0" aria-valuemax="${Math.round(TOTAL)}">
           ${CH.map((c, i) => `<span class="tz-seg" style="flex-grow:${(chEnd[i] - chStart[i]).toFixed(2)}"><i></i></span>`).join("")}
           <span class="tz-knob"></span><span class="tz-tip" hidden></span>
@@ -508,7 +479,7 @@
   }
   function tick(now) {
     const dt = Math.min(0.1, (now - last) / 1000); last = now;
-    t += dt;
+    t += dt * PLAYBACK_RATE;
     if (t >= TOTAL) { seek(TOTAL); setPlaying(false); return; }
     seek(t);
     raf = requestAnimationFrame(tick);
@@ -558,6 +529,21 @@
     new ResizeObserver(measureProgress).observe(prog);
     playBtn.addEventListener("click", () => { started = true; resume = false; setPlaying(!playing); });
     $(".tz-replay", ctl).addEventListener("click", () => { started = true; resume = false; seek(0); setPlaying(true); });
+    function pauseAt(time) {
+      started = true;
+      resume = false;
+      seek(time);
+      setPlaying(false);
+    }
+    const stepTimes = [0, ...SC.slice(1).map((scene) => scene.t0 + scene.dur * 0.75), TOTAL];
+    function step(direction) {
+      const target = direction > 0
+        ? stepTimes.find((time) => time > t + 0.001) ?? TOTAL
+        : stepTimes.findLast((time) => time < t - 0.001) ?? 0;
+      pauseAt(target);
+    }
+    $(".tz-back", ctl).addEventListener("click", () => step(-1));
+    $(".tz-next", ctl).addEventListener("click", () => step(1));
     // scrub: pointer anywhere on the bar; snaps to a chapter start when close to its mark
     const timeAtX = (x) => {
       const pr = prog.getBoundingClientRect();
@@ -570,9 +556,9 @@
       }
       return ((x - pr.left) / pr.width) * TOTAL;
     };
-    let drag = null;
+    let dragging = false;
     prog.addEventListener("pointerdown", (e) => {
-      drag = { was: playing }; started = true; resume = false;
+      dragging = true; started = true; resume = false;
       if (playing) setPlaying(false);
       prog.setPointerCapture(e.pointerId); prog.classList.add("drag");
       seek(timeAtX(e.clientX));
@@ -582,13 +568,13 @@
       tipEl.hidden = false; tipEl.textContent = CH[i < 0 ? CH.length - 1 : i];
       const pr = prog.getBoundingClientRect();
       tipEl.style.left = Math.max(tipEl.offsetWidth / 2, Math.min(pr.width - tipEl.offsetWidth / 2, x - pr.left)) + "px";
-      if (drag) seek(tt);
+      if (dragging) seek(tt);
     });
-    prog.addEventListener("pointerleave", () => { if (!drag) tipEl.hidden = true; });
-    const end = () => { if (!drag) return; const was = drag.was; drag = null; prog.classList.remove("drag"); tipEl.hidden = true; if (was && t < TOTAL) setPlaying(true); else setPlaying(false); };
+    prog.addEventListener("pointerleave", () => { if (!dragging) tipEl.hidden = true; });
+    const end = () => { if (!dragging) return; dragging = false; prog.classList.remove("drag"); tipEl.hidden = true; setPlaying(false); };
     prog.addEventListener("pointerup", end); prog.addEventListener("pointercancel", end);
     prog.addEventListener("keydown", (e) => {
-      const ci = Math.max(0, CH.findIndex((_, j) => t < chEnd[j]));
+      const ci = t >= TOTAL ? CH.length - 1 : CH.findIndex((_, j) => t < chEnd[j]);
       let nt = null;
       if (e.key === "ArrowRight" || e.key === "ArrowUp") nt = t + 3;
       else if (e.key === "ArrowLeft" || e.key === "ArrowDown") nt = t - 3;
@@ -598,13 +584,13 @@
       else if (e.key === "End") nt = TOTAL;
       else if (e.key === " " || e.key === "k") { e.preventDefault(); started = true; resume = false; setPlaying(!playing); return; }
       else return;
-      e.preventDefault(); started = true; resume = false;
-      seek(nt); if (!playing) setPlaying(false);
+      e.preventDefault();
+      pauseAt(nt);
     });
     // autoplay once when the teaser comes into view; pause while it is off screen
     new IntersectionObserver((es) => {
       const vis = es.some((e) => e.isIntersecting);
-      if (vis && !started) { started = true; setTimeout(() => { if (!playing && t === 0) setPlaying(true); }, 500); }
+      if (vis && !started) { started = true; setPlaying(true); }
       else if (vis && resume) { resume = false; setPlaying(true); }
       else if (!vis && playing) { resume = true; setPlaying(false); }
     }, { threshold: 0.45 }).observe(stage);

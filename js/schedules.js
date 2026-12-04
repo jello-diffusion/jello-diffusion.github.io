@@ -7,7 +7,7 @@
 (() => {
   const host = document.getElementById("sx");
   if (!host || !window.JC) return;
-  const { D, S, H, adapted: A, tip, touchClick, copy } = JC;
+  const { D, S, H, adapted: A, tip, copy } = JC;
   const SX = copy.schedules, PANEL = SX.panel, CH = SX.chart; // text: content/08-schedules.md
 
   const ORDER = ["PixelUMM", "MiniT2I", "Scale-RAE 2.4B", "Scale-RAE 9.8B", "RAEv2"];
@@ -104,20 +104,24 @@
       <div class="sx-body">
         <div class="sx-main">
           <div class="sx-ctl"><span class="sx-ctl-l" id="sx-mode-l">${CH.view}</span></div>
+          <p class="sx-map-hint">Select a cell to inspect its values, or <a href="#sx-findings">explore the findings</a>.</p>
           <div class="sx-wrap"><div class="sx-scroll"></div></div>
           <div class="sx-key" aria-hidden="true"></div>
           <p class="sx-read" aria-live="polite"></p>
           <div class="sx-sr"></div>
         </div>
-        <aside class="sx-side" aria-label="Schedule and adapter summary">
+        <aside class="sx-side" id="sx-findings" aria-labelledby="sx-findings-heading">
+          <h4 class="sx-h" id="sx-findings-heading">Explore the findings</h4>
+          <p class="sx-hint">Select a finding to highlight it on the schedule.</p>
           <section class="sx-summary-loops">
-            <h4 class="sx-h">${PANEL.loops}</h4>
-            <dl class="sx-ledger"></dl>
-            <ul class="sx-facts"></ul>
             <p class="sx-quote"></p>
+            <ul class="sx-facts"></ul>
+            <details class="sx-compute">
+              <summary>Compute details</summary>
+              <dl class="sx-ledger"></dl>
+            </details>
           </section>
           <section class="sx-summary-adapter" hidden>
-            <h4 class="sx-h sx-h-ad">${PANEL.adapters}</h4>
             <ul class="sx-facts sx-facts-ad"></ul>
           </section>
         </aside>
@@ -126,9 +130,10 @@
   const $ = (s) => host.querySelector(s);
   const wrap = $(".sx-wrap"), scroller = $(".sx-scroll"), read = $(".sx-read");
   let m = model(FIRST), mode = "loops", R = null, kcur = null, on = [], pinned = null;
+  let selectedFinding = null;
 
-  JC.tabs($(".sx-tabs"), ORDER.map((b) => ({ value: b, label: b })), FIRST, (v) => { m = model(v); kcur = null; build(); }, "Backbone");
-  const modeCtl = JC.seg($(".sx-ctl"), [{ value: "loops", label: CH.loopsView }, { value: "adapter", label: CH.adapterView }], mode, (v) => { mode = v; tip.hide(); build(); }, "View");
+  JC.tabs($(".sx-tabs"), ORDER.map((b) => ({ value: b, label: b })), FIRST, (v) => { m = model(v); build(); }, "Backbone");
+  const modeCtl = JC.seg($(".sx-ctl"), [{ value: "loops", label: CH.loopsView }, { value: "adapter", label: CH.adapterView }], mode, (v) => { mode = v; build(); }, "View");
   modeCtl.el.setAttribute("aria-labelledby", "sx-mode-l");
 
   function key() {
@@ -145,15 +150,19 @@
   }
   // ---------------------------------------------------------------- side panel
   function factList(ul, facts) {
-    ul.innerHTML = facts.map((f, i) => `<li>${f.h ? `<button type="button" class="sx-fact" data-i="${i}">${A(f.txt)}</button>` : `<span class="sx-fact">${A(f.txt)}</span>`}</li>`).join("");
-    ul.querySelectorAll("button.sx-fact").forEach((btn) => {
-      const f = facts[+btn.dataset.i];
-      const go = () => { tip.hide(); highlight(f.h); read.innerHTML = A(f.txt); };
-      btn.addEventListener("pointerenter", (e) => { if (e.pointerType === "mouse") go(); });
-      btn.addEventListener("pointerleave", (e) => { if (e.pointerType === "mouse") clear(); });
-      btn.addEventListener("focus", () => { if (btn.matches(":focus-visible")) go(); });
-      btn.addEventListener("click", go);
-      btn.addEventListener("blur", () => clear());
+    const active = mode === (ul.classList.contains("sx-facts-ad") ? "adapter" : "loops");
+    if (active) selectedFinding = facts[0] ?? null;
+    ul.innerHTML = facts.map((f) => `<li><button type="button" class="sx-fact" aria-pressed="${f === selectedFinding}"><b>${f.title}</b><span>${A(f.txt)}</span></button></li>`).join("");
+    const buttons = [...ul.querySelectorAll("button")];
+    buttons.forEach((button, index) => {
+      button.addEventListener("click", () => {
+        const fact = facts[index];
+        selectedFinding = selectedFinding === fact ? null : fact;
+        buttons.forEach((item, i) => item.setAttribute("aria-pressed", facts[i] === selectedFinding));
+        kcur = null;
+        tip.hide();
+        restoreFinding();
+      });
     });
   }
   function side() {
@@ -176,11 +185,11 @@
     const maxBlocks = [...new Set(maxCells.map((c) => c[1]))];
     const maxTxt = maxR === 2
       ? `Every looped block runs ×2: one extra pass.`
-      : `Highest repeat: ×${maxR}, ${maxBlocks.length === 1 ? `block ${maxBlocks[0] + 1} at step${maxCells.length > 1 ? "s" : ""} ${list(maxCells.map((c) => c[0] + 1))}` : `at ${plural(maxCells.length, "cell")}${maxCells.length <= 3 ? ` (${maxCells.map(([t, b]) => `block ${b + 1} at step ${t + 1}`).join("; ")})` : ""}`}.`;
+      : `×${maxR} ${maxBlocks.length === 1 ? `for block ${maxBlocks[0] + 1} at step${maxCells.length > 1 ? "s" : ""} ${list(maxCells.map((c) => c[0] + 1))}` : `at ${plural(maxCells.length, "cell")}${maxCells.length <= 3 ? ` (${and(maxCells.map(([t, b]) => `block ${b + 1} at step ${t + 1}`))})` : ""}`}.`;
     factList($(".sx-facts"), [
-      { h: { cols: Array.from({ length: q }, (_, t) => t) }, txt: `Loops at ${loopSteps.length} of ${T} steps; ${qShare}% of the extra calls fall in the first quarter of denoising (step${q > 1 ? "s" : ""} ${rng(1, q)}).` },
-      { h: { rows: topB }, txt: topB.length === 1 ? `Most-looped block: ${topB[0] + 1}, +${top} calls over ${plural(blockSteps[topB[0]].length, "step")}.` : `Most-looped blocks: ${and(topB.map((b) => b + 1))}, +${top} calls each.` },
-      { h: { cells: maxCells }, txt: maxTxt },
+      { title: "Early denoising", h: { cols: Array.from({ length: q }, (_, t) => t) }, txt: `Loops occur at ${loopSteps.length} of ${T} steps. The first quarter of denoising accounts for ${qShare}% of the extra calls.` },
+      { title: "Most-looped blocks", h: { rows: topB }, txt: topB.length === 1 ? `Block ${topB[0] + 1} runs ${top} extra times across ${plural(blockSteps[topB[0]].length, "step")}.` : `Blocks ${and(topB.map((b) => b + 1))} each run ${top} extra times.` },
+      { title: "Highest repeats", h: { cells: maxCells }, txt: maxTxt },
     ]);
     const adUl = $(".sx-facts-ad");
     if (ad) {
@@ -189,10 +198,10 @@
       const wTop = ad.W.indexOf(ad.maxW);
       const r = ad.rho, rTxt = r <= -0.25 ? "Blocks that loop at more steps tend to get smaller weight changes" : r >= 0.25 ? "Blocks that loop at more steps tend to get larger weight changes" : "How often a block loops barely relates to its weight change";
       factList(adUl, [
-        { h: { all: true }, txt: `Removing a block’s adapter changes its output by ${pc(ad.medD)} at the median cell (${pc(ad.minD)} to ${pc(ad.maxD)}).` },
-        ad.ratio ? { h: { cells: looped }, txt: `At its looped steps, a block’s adapter changes the output ${ad.ratio.toFixed(2)}× as much as at that block’s other steps (geometric mean over ${plural(ad.nRatio, "block")}).` } : null,
-        { h: { rows: [wTop] }, txt: `Weight changes are small and even: median ${pc(ad.medW)} per block (${pc(ad.minW)} to ${pc(ad.maxW)}).` },
-        { h: { rows: blockSteps.map((s, b) => (s.length ? b : -1)).filter((b) => b >= 0) }, txt: `${rTxt} (rank correlation ${r.toFixed(2).replace("-", "−")}).` },
+        { title: "Effect on output", h: { all: true }, txt: `Removing a block’s adapter changes its output by ${pc(ad.medD)} at the median cell (${pc(ad.minD)} to ${pc(ad.maxD)}).` },
+        ad.ratio ? { title: "Adapter effect at looped steps", h: { cells: looped }, txt: `At its looped steps, a block’s adapter changes the output ${ad.ratio.toFixed(2)}× as much as at that block’s other steps (geometric mean over ${plural(ad.nRatio, "block")}).` } : null,
+        { title: "Weight changes", h: { rows: [wTop] }, txt: `Weight changes are small and even, with a median of ${pc(ad.medW)} per block (${pc(ad.minW)} to ${pc(ad.maxW)}).` },
+        { title: "Weight change and looping", h: { rows: blockSteps.map((s, b) => (s.length ? b : -1)).filter((b) => b >= 0) }, txt: `${rTxt} (rank correlation ${r.toFixed(2).replace("-", "−")}).` },
       ].filter(Boolean));
     } else adUl.replaceChildren();
     $(".sx-quote").innerHTML = QUOTE[m.name]; JC.math($(".sx-quote"));
@@ -200,7 +209,7 @@
   }
 
   // ---------------------------------------------------------------- chart
-  function build() { side(); key(); draw(); read.textContent = ""; }
+  function build() { tip.hide(); kcur = null; selectedFinding = null; side(); key(); draw(); restoreFinding(); }
   function draw() {
     const { T, B, M, ad } = m;
     const W = Math.max(280, wrap.clientWidth);
@@ -266,10 +275,13 @@
       if (ad && x >= gw && x < gw + 8 + rw + 24 && y >= 0 && y < gh) return { b };
       return null;
     };
-    svg.addEventListener("pointermove", (e) => { if (e.pointerType !== "mouse") return; const h = locate(e); h ? show(h, e.clientX, e.clientY) : clear(); });
-    svg.addEventListener("pointerleave", (e) => { if (e.pointerType === "mouse") clear(); });
+    svg.addEventListener("pointermove", (e) => {
+      if (e.pointerType !== "mouse" || tip.isPinned(svg)) return;
+      const h = locate(e);
+      h ? show(h, e.clientX, e.clientY) : clear();
+    });
+    svg.addEventListener("pointerleave", (e) => { if (e.pointerType === "mouse" && !tip.isPinned(svg)) clear(); });
     svg.addEventListener("click", (e) => {
-      if (!touchClick(e)) return;
       kcur = null;
       const h = locate(e);
       if (h) show(h, e.clientX, e.clientY, svg);
@@ -325,7 +337,16 @@
     const { svg, cells, rightBars, colBox, rowBox, cursor, xLab, yLab, bVal } = R;
     [colBox, rowBox, cursor, xLab, yLab, bVal].forEach((e) => e.setAttribute("visibility", "hidden"));
     R.xTicks.concat(R.yTicks).forEach((e) => e.removeAttribute("visibility"));
-    if (!h || h.all) { svg.classList.remove("sx-dim"); rightBars.forEach((b) => b.classList.remove("sx-hot")); return; }
+    if (!h || h.all) {
+      svg.classList.remove("sx-dim");
+      rightBars.forEach((b) => b.classList.remove("sx-hot"));
+      if (h?.all) {
+        colBox.setAttribute("x", -0.5);
+        colBox.setAttribute("width", R.gw + 1);
+        colBox.removeAttribute("visibility");
+      }
+      return;
+    }
     const cols = h.cols || [], rows = h.rows || [], extra = h.cells || [];
     const mark = (t, b) => { const el = cells[t][b]; el.classList.add("sx-on"); on.push(el); };
     cols.forEach((t) => { for (let b = 0; b < m.B; b++) mark(t, b); });
@@ -334,9 +355,13 @@
     svg.classList.add("sx-dim");
     rightBars.forEach((el, b) => el.classList.toggle("sx-hot", rows.includes(b)));
     const { cw, ch, gw, gh } = R, B = m.B;
+    if (cols.length) {
+      colBox.setAttribute("x", cols[0] * cw - 0.5);
+      colBox.setAttribute("width", cols.length * cw + 1);
+      colBox.removeAttribute("visibility");
+    }
     if (cols.length === 1) {
       const t = cols[0];
-      colBox.setAttribute("x", t * cw - 0.5); colBox.setAttribute("width", cw + 1); colBox.removeAttribute("visibility");
       R.xLabT.textContent = t + 1; R.xLabT.setAttribute("x", (t + 0.5) * cw); R.xLabT.setAttribute("y", gh + 14);
       const w = String(t + 1).length * 7 + 8; R.xLabBg.setAttribute("x", (t + 0.5) * cw - w / 2); R.xLabBg.setAttribute("y", gh + 2); R.xLabBg.setAttribute("width", w);
       xLab.removeAttribute("visibility");
@@ -357,6 +382,7 @@
     if (h.cur) { const [t, b] = h.cur; cursor.setAttribute("x", t * cw); cursor.setAttribute("y", (B - 1 - b) * ch); cursor.removeAttribute("visibility"); }
   }
   function show(h, cx, cy, owner) {
+    if (!owner && tip.isPinned(R.svg)) tip.hide();
     const { T, B, M, stepX, blockSteps, spans, ad } = m;
     let html, line;
     if (h.t != null) {
@@ -381,16 +407,18 @@
       line = `Block ${b + 1} of ${B}: weights changed by ${pc(ad.W[b])}; ${ss.length ? `loops at ${plural(ss.length, "step")} (${list(ss.map((t) => t + 1))})` : "never loops"}.`;
     }
     read.innerHTML = A(line);
-    if (cx != null) tip.show(`<span class="sx-tt">${html}</span>`, cx, cy, owner, () => {
-      highlight(null);
-      read.textContent = "";
-    });
+    if (cx != null) tip.show(`<span class="sx-tt">${html}</span>`, cx, cy, owner, restoreFinding);
     else { const r = R.cursor.getBoundingClientRect(); tip.show(`<span class="sx-tt">${html}</span>`, r.right, r.bottom); }
+  }
+  function restoreFinding() {
+    highlight(selectedFinding?.h);
+    read.textContent = "";
   }
   function clear() {
     if (!R) return;
     if (document.activeElement === R.svg && kcur) { show(kcur); return; }
-    highlight(null); tip.hide(); read.textContent = "";
+    tip.hide();
+    restoreFinding();
   }
 
   build();
@@ -398,6 +426,6 @@
   new ResizeObserver(() => {
     const w = wrap.clientWidth;
     if (Math.abs(w - lastW) < 2) return;
-    lastW = w; clearTimeout(rt); rt = setTimeout(() => { tip.hide(); draw(); }, 120);
+    lastW = w; clearTimeout(rt); rt = setTimeout(() => { tip.hide(); draw(); restoreFinding(); }, 120);
   }).observe(wrap);
 })();

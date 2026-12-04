@@ -70,9 +70,8 @@ Evolutionary search over loop schedules
 
 ## What is not here
 
-- Sentences computed from data: the teaser's per-step subtitles from step 3 on, the schedule explorer's side-panel
-  facts and hover readouts, the playground's step-by-step messages, and the edit descriptions in the search
-  walkthrough. They are built in `js/teaser.js`, `js/schedules.js` and `js/method.js`.
+- Sentences computed from data: the schedule explorer's side-panel facts and hover readouts, and the playground's
+  step-by-step messages. They are built in `js/schedules.js` and `js/method.js`.
 - Paper content: the table numbers and the algorithm listing come from `shared/paper.js`, the chart data from
   `shared/data.js` and `shared/supp.js` (generated from the paper; regenerate rather than hand-edit).
 - Small control labels (Play, Back, Next, Copy, the ×2/×3 zoom buttons) are in the JS next to their controls.

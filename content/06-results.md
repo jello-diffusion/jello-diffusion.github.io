@@ -32,10 +32,10 @@ Learned loops gain more than extra denoising steps do: on MiniT2I, JELLO lifts D
 - paperOrder: Reset to Paper order
 
 ## galleryHeading
-Qualitative samples over uncurated prompts, with zoomed in details
+Qualitative samples over uncurated prompts
 
 ## galleryIntroduction
-Every method on the same 24 uncurated prompts with the same seed in every column. Hover or tap an image to compare the same zoomed-in region across columns.
+Every method on the same 24 uncurated prompts with the same seed in every column. Select any image to open a synchronized zoom comparison.
 
 ## dimensionsHeading
 What do learned loops contribute?

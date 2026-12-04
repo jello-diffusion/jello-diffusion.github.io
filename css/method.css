@@ -68,7 +68,7 @@
 .st-thumb { flex: 1; min-width: 0; display: block; }
 .st-thumb svg { width: 100%; height: auto; display: block; }
 .st-adp { flex: none; width: 6px; border-radius: 2px; background: var(--violet-tint); position: relative; overflow: hidden; }
-.st-adp i { position: absolute; left: 0; right: 0; bottom: 0; background: var(--violet); height: 0; transition: height .7s cubic-bezier(.3,.7,.3,1); }
+.st-adp i { position: absolute; left: 0; right: 0; bottom: 0; background: var(--violet); height: 0; transition: height .24s cubic-bezier(.3,.7,.3,1); }
 .st-card.kid { border-style: dashed; border-color: var(--block-2, #c3ccd0); }
 .st-card.st-slot { border: 2px dashed var(--rule); background: none; }
 .st-card.st-slot > * { visibility: hidden; }
@@ -129,10 +129,10 @@
 .st-tick { font-family: var(--sans); font-size: 11.5px; fill: var(--slate); font-variant-numeric: tabular-nums; }
 .st-alabel { font-family: var(--sans); font-size: 12.5px; fill: var(--ink-2); }
 .st-queue-box { fill: none; stroke: var(--block-now); stroke-dasharray: 5 4; }
-.st-front { fill: none; stroke: var(--ink); stroke-width: 2; stroke-linejoin: round; transition: d .6s; }
+.st-front { fill: none; stroke: var(--ink); stroke-width: 2; stroke-linejoin: round; transition: d .2s; }
 .st-front2 { fill: none; stroke: var(--slate); stroke-width: 1.3; stroke-dasharray: 5 4; }
 .st-frlt { font-family: var(--sans); font-size: 11.5px; fill: var(--ink-2); }
-.st-dot { transition: transform .7s cubic-bezier(.3,.7,.3,1), opacity .35s; cursor: default; }
+.st-dot { transition: transform .24s cubic-bezier(.3,.7,.3,1), opacity .18s; cursor: default; }
 .st-dot .st-core { fill: var(--st-pop); stroke: var(--paper); stroke-width: 1.5; }
 .st-dot .st-dt { font-family: var(--sans); font-size: 10.5px; font-weight: 600; fill: #fff; pointer-events: none; font-variant-numeric: tabular-nums; }
 .st-dot .st-ring { fill: none; stroke: none; stroke-width: 2.4; }

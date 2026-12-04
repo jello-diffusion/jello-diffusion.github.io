@@ -1,7 +1,7 @@
 // Abstract glossary, Fig. 2a samples beside it, gallery with detail panel, synced real videos, BibTeX footer,
 // section headings and verbatim excerpts, rail.
 (() => {
-  const { P, D, SUPP, copy, $, $$, H, asset, full, adapted, RM, findSec, math, citeCards, bindCards, seg, tabs, openViewer, esc, plain, bbSort, whenNear, touchClick } = JC;
+  const { P, D, SUPP, copy, $, $$, H, asset, full, adapted, RM, findSec, math, citeCards, bindCards, seg, tabs, openViewer, esc, plain, bbSort, whenNear } = JC;
 
   bindCards($(".authors"), "a[href]", (link) =>
     `<span class="gc-h" aria-hidden="true">${esc(link.textContent)}</span>${esc(link.hostname)}`
@@ -69,97 +69,60 @@
     show(0);
   });
 
-  // ================================================================== gallery: arms side by side + synced detail panel
+  // ================================================================== gallery with full-size comparison on demand
   whenNear($("#gallery"), () => {
     const G = SUPP.gallery;
-    const nnn = (i) => String(i).padStart(3, "0");
-    const SOURCES = {
-      supp: {
-        label: "Supplement gallery",
-        sets: bbSort(G.backbones, (b) => b.key).map((bb) => ({
-          name: bb.name,
-          items: G.prompts.map((p) => ({
-            pick: asset(bb.path.replace("<arm>", "jello").replace("<NNN>", nnn(p.index))),
-            prompt: p.prompt, seed: p.seed,
-            imgs: bb.arms.map((a) => ({ src: bb.path.replace("<arm>", a.arm).replace("<NNN>", nnn(p.index)), full: bb.full.replace("<arm>", a.arm).replace("<NNN>", nnn(p.index)), label: a.name, ours: a.ours, sub: `T = ${a.T}, ${a.blockCalls} block calls` })),
-          })),
-        })),
-      },
-    };
-    const st = { src: "supp", set: 0, item: 0, pc: [0.5, 0.45], Z: 3 };
+    const sets = bbSort(G.backbones, (b) => b.key).map((bb) => ({
+      name: bb.name,
+      items: G.prompts.map((p) => {
+        const index = String(p.index).padStart(3, "0");
+        const imgs = bb.arms.map((a) => ({
+          src: bb.path.replace("<arm>", a.arm).replace("<NNN>", index),
+          full: bb.full.replace("<arm>", a.arm).replace("<NNN>", index),
+          label: a.name, ours: a.ours, sub: `T = ${a.T}, ${a.blockCalls} block calls`,
+        }));
+        return { imgs, pick: asset(bb.path.replace("<arm>", "jello").replace("<NNN>", index)), prompt: p.prompt, seed: p.seed };
+      }),
+    }));
+    const st = { set: 0, item: 0 };
     const host = $("#gal");
-    const touchPrimary = matchMedia("(hover: none)");
     host.innerHTML = `<div class="gal-tabs"></div>
       <div class="gal-picks" role="group" aria-label="Prompt"></div>
       <p class="gal-prompt"></p>
-      <div class="gal-row"></div>
-      <div class="gal-actions"><div class="gal-z"></div><button type="button" class="btn btn-small gal-open">Open full size</button></div>
-      <div class="gal-detail" aria-hidden="true"></div>`;
-    seg($(".gal-z", host), [2, 3, 4].map((z) => ({ value: z, label: `×${z}` })), st.Z, (v) => { st.Z = v; detail(); }, "Detail magnification");
-    const row = $(".gal-row", host), det = $(".gal-detail", host), picks = $(".gal-picks", host);
-    function frame() {
-      const src = SOURCES[st.src], tabHost = $(".gal-tabs", host);
-      tabHost.innerHTML = "";
-      if (src.sets.length > 1) tabs(tabHost, src.sets.map((s, i) => ({ value: i, label: s.name })), st.set, (v) => { st.set = v; st.item = Math.min(st.item, src.sets[v].items.length - 1); items(); }, "Backbone");
-      items();
-    }
-    function items() {
-      const set = SOURCES[st.src].sets[st.set];
-      picks.innerHTML = set.items.map((it, i) => `<button type="button" aria-pressed="${i === st.item}" data-i="${i}" title="${esc(it.prompt || it.pickLabel || "")}"><img src="${it.pick}" alt="" width="512" height="512" loading="lazy" decoding="async">${it.pickLabel ? `<span>${esc(it.pickLabel)}</span>` : ""}</button>`).join("");
+      <div class="gal-row"></div>`;
+    const row = $(".gal-row", host), picks = $(".gal-picks", host);
+    function showPicks() {
+      const set = sets[st.set];
+      picks.innerHTML = set.items.map((it, i) => `<button type="button" aria-pressed="${i === st.item}" data-i="${i}" aria-label="${esc(it.prompt)}" title="${esc(it.prompt)}"><img src="${it.pick}" alt="" width="512" height="512" loading="lazy" decoding="async"></button>`).join("");
       show();
     }
-    picks.addEventListener("click", (e) => { const b = e.target.closest("button"); if (!b) return; st.item = +b.dataset.i; $$("button", picks).forEach((x) => x.setAttribute("aria-pressed", x === b)); show(); });
-    const cropObserver = new IntersectionObserver((entries) => {
-      for (const entry of entries) {
-        if (!entry.isIntersecting) continue;
-        const crop = entry.target;
-        crop.style.backgroundImage = `url("${crop.dataset.src}")`;
-        cropObserver.unobserve(crop);
-      }
-    }, { rootMargin: "240px 0px" });
     function show() {
-      const set = SOURCES[st.src].sets[st.set], it = set.items[st.item];
-      $(".gal-prompt", host).innerHTML = it.prompt ? `“${esc(it.prompt)}”${it.seed != null ? ` <span class="seed">seed ${it.seed}</span>` : ""}` : "";
+      const it = sets[st.set].items[st.item];
+      $(".gal-prompt", host).innerHTML = `“${esc(it.prompt)}” <span class="seed">seed ${it.seed}</span>`;
       row.style.setProperty("--n", it.imgs.length);
-      det.style.setProperty("--n", it.imgs.length);
-      row.innerHTML = it.imgs.map((m, k) => `<figure class="gi${m.ours ? " ours" : ""}"><button type="button" class="gi-img" data-k="${k}" aria-label="${touchPrimary.matches ? `Compare crop for ${esc(m.label)}` : `Open ${esc(m.label)} at full resolution`}"><img src="${asset(m.src)}" alt="${esc(m.label)}" width="512" height="512" loading="lazy" decoding="async"><span class="box"></span></button><figcaption><b>${m.label}</b><span>${m.sub || ""}</span></figcaption></figure>`).join("");
-      cropObserver.disconnect();
-      det.innerHTML = it.imgs.map((m) => `<div class="gd${m.ours ? " ours" : ""}" data-src="${asset(m.full)}"><span>${m.label}</span></div>`).join("");
-      $$(".gd", det).forEach((crop) => cropObserver.observe(crop));
-      detail();
+      row.innerHTML = it.imgs.map((m) => `<figure class="gi${m.ours ? " ours" : ""}"><button type="button" class="gi-img" aria-label="Open zoom comparison for ${esc(m.label)}" aria-haspopup="dialog"><img src="${asset(m.src)}" alt="${esc(m.label)}" width="512" height="512" loading="lazy" decoding="async"></button><figcaption><b>${m.label}</b><span>${m.sub}</span></figcaption></figure>`).join("");
     }
-    function detail() {
-      const fr = 1 / st.Z, x0 = Math.min(Math.max(st.pc[0] - fr / 2, 0), 1 - fr), y0 = Math.min(Math.max(st.pc[1] - fr / 2, 0), 1 - fr);
-      $$(".gi-img .box", row).forEach((b) => Object.assign(b.style, { left: x0 * 100 + "%", top: y0 * 100 + "%", width: fr * 100 + "%", height: fr * 100 + "%" }));
-      $$(".gd", det).forEach((crop) => {
-        crop.style.backgroundSize = `${st.Z * 100}% ${st.Z * 100}%`;
-        crop.style.backgroundPosition = `${(x0 / (1 - fr)) * 100}% ${(y0 / (1 - fr)) * 100}%`;
-      });
-    }
-    function selectRegion(button, event) {
-      const r = button.getBoundingClientRect();
-      st.pc = event.detail === 0 && event.type === "click"
-        ? [0.5, 0.5]
-        : [(event.clientX - r.left) / r.width, (event.clientY - r.top) / r.height];
-      detail();
-    }
-    function openSample() {
-      const set = SOURCES[st.src].sets[st.set];
-      openViewer(set.items.map((it) => ({ title: `${set.name}${it.pickLabel ? ", " + esc(it.pickLabel) : ""}`, imgs: it.imgs, info: it.prompt ? `<p class="vw-prompt">“${esc(it.prompt)}”${it.seed != null ? ` <span class="vw-seed">seed ${it.seed}</span>` : ""}</p>` : "" })), st.item);
-    }
-    row.addEventListener("pointermove", (e) => {
-      if (e.pointerType !== "mouse") return;
-      const button = e.target.closest(".gi-img");
-      if (button) selectRegion(button, e);
+    picks.addEventListener("click", (e) => {
+      const button = e.target.closest("button");
+      if (!button) return;
+      st.item = +button.dataset.i;
+      $$("button", picks).forEach((pick) => pick.setAttribute("aria-pressed", pick === button));
+      show();
     });
     row.addEventListener("click", (e) => {
-      const button = e.target.closest(".gi-img");
-      if (!button) return;
-      if (touchClick(e) || touchPrimary.matches) selectRegion(button, e);
-      else openSample();
+      if (!e.target.closest(".gi-img")) return;
+      const set = sets[st.set];
+      openViewer(set.items.map((it) => ({
+        title: esc(set.name), imgs: it.imgs,
+        info: `<p class="vw-prompt">“${esc(it.prompt)}” <span class="vw-seed">seed ${it.seed}</span></p>`,
+      })), st.item);
     });
-    $(".gal-open", host).addEventListener("click", openSample);
-    frame();
+    tabs($(".gal-tabs", host), sets.map((set, i) => ({ value: i, label: set.name })), st.set, (v) => {
+      st.set = v;
+      st.item = Math.min(st.item, sets[v].items.length - 1);
+      showPicks();
+    }, "Backbone");
+    showPicks();
   });
 
   // ================================================================== real videos, side by side, one transport
@@ -174,13 +137,15 @@
       <div class="vd-grid"></div>
       <div class="vd-transport">
         <button type="button" class="vd-play" aria-label="Play"><svg viewBox="0 0 16 16" aria-hidden="true"><path class="i-play" d="M4.5 2.8v10.4L13 8z"/><path class="i-pause" d="M4 2.5h3v11H4z M9 2.5h3v11H9z"/></svg></button>
+        <button type="button" class="vd-step" data-step="-1" aria-label="Previous video frame" title="Previous frame"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M2.5 3h2v10h-2z M13 3v10L5.5 8z"/></svg></button>
+        <button type="button" class="vd-step" data-step="1" aria-label="Next video frame" title="Next frame"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M11.5 3h2v10h-2z M3 3v10l7.5-5z"/></svg></button>
         <input type="range" class="vd-range" min="0" max="${V.frames - 1}" value="0" aria-label="Frame">
         <span class="vd-t num"></span>
       </div>
       <p class="vd-prompt"></p>`;
     seg($(".vd-k", host), copy.video.sampleLabels.map((label, k) => ({ value: k, label: esc(label) })), st.k, (v) => { st.k = v; load(); }, "Seed");
     const grid = $(".vd-grid", host), range = $(".vd-range", host), tlab = $(".vd-t", host), playBtn = $(".vd-play", host);
-    let vids = [], playing = false, raf = 0, showPosters = false;
+    let vids = [], playing = false, started = false, resume = false, raf = 0, showPosters = false;
     const fps = V.fps;
     function load() {
       const c = V.clips[st.clip];
@@ -208,13 +173,34 @@
       }
       if (!once && playing) raf = requestAnimationFrame(() => tick());
     }
-    function playAll() { playing = true; playBtn.classList.add("on"); playBtn.setAttribute("aria-label", "Pause"); const t = master() ? master().currentTime : 0; vids.forEach((v) => { v.currentTime = t; v.play().catch(() => {}); }); cancelAnimationFrame(raf); tick(); }
+    function playAll() {
+      started = playing = true;
+      resume = false;
+      playBtn.classList.add("on");
+      playBtn.setAttribute("aria-label", "Pause");
+      const t = master().currentTime;
+      vids.forEach((v) => {
+        v.currentTime = t;
+        v.playbackRate = 2;
+        v.play().catch(() => { if (playing && v === master() && v.paused) pauseAll(); });
+      });
+      cancelAnimationFrame(raf);
+      tick();
+    }
     function pauseAll() { playing = false; playBtn.classList.remove("on"); playBtn.setAttribute("aria-label", "Play"); vids.forEach((v) => v.pause()); cancelAnimationFrame(raf); tick(true); }
     playBtn.addEventListener("click", () => (playing ? pauseAll() : playAll()));
-    range.addEventListener("input", () => { if (playing) pauseAll(); const t = +range.value / fps; vids.forEach((v) => {
-      v.preload = "metadata";
-      v.currentTime = t;
-    }); tlab.textContent = `${t.toFixed(1)} s / ${(V.frames / fps).toFixed(1)} s`; });
+    function seekFrame(frame) {
+      started = true;
+      resume = false;
+      if (playing) pauseAll();
+      frame = Math.max(0, Math.min(V.frames - 1, frame));
+      range.value = frame;
+      const t = frame / fps;
+      vids.forEach((v) => { v.preload = "auto"; v.currentTime = t; });
+      tlab.textContent = `${t.toFixed(1)} s / ${(V.frames / fps).toFixed(1)} s`;
+    }
+    range.addEventListener("input", () => seekFrame(+range.value));
+    $$(".vd-step", host).forEach((button) => button.addEventListener("click", () => seekFrame(+range.value + Number(button.dataset.step))));
     $(".vd-picks", host).addEventListener("click", (e) => { const b = e.target.closest("button"); if (!b) return; st.clip = +b.dataset.i; $$(".vd-picks button", host).forEach((x) => x.setAttribute("aria-pressed", x === b)); load(); });
     $(".vd-arms", host).addEventListener("change", (e) => { const a = e.target.dataset.arm; if (e.target.checked) st.arms.add(a); else if (st.arms.size > 1) st.arms.delete(a); else e.target.checked = true; load(); });
     load();
@@ -222,7 +208,10 @@
       $$(".vd-picks img", host).forEach((image) => { image.src = image.dataset.src; });
       loadPosters();
     });
-    if (!RM) new IntersectionObserver((es) => { es.forEach((e) => { if (e.isIntersecting && !playing && !host.dataset.started) { host.dataset.started = "1"; playAll(); } else if (!e.isIntersecting && playing) pauseAll(); }); }, { threshold: 0.4 }).observe(grid);
+    if (!RM) new IntersectionObserver(([entry]) => {
+      if (entry.isIntersecting && (!started || resume)) playAll();
+      else if (!entry.isIntersecting && playing) { resume = true; pauseAll(); }
+    }).observe(grid);
   });
 
   // ================================================================== BibTeX footer

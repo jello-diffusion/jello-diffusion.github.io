@@ -59,21 +59,15 @@ window.JELLO_COPY_DATA = {
   },
   "teaser": {
     "caption": "<strong>JELLO learns to loop PixelUMM’s DiT blocks.</strong> At each denoising step, JELLO repeats the forward pass of a DiT block <span class=\"c-jello\">× <i>N</i> times</span> based on a learned schedule. Each of PixelUMM’s 36 <span class=\"c-muted\">pretrained DiT block weights</span> is merged with a <span class=\"c-adapter\">lightweight adapter</span> learned by JELLO alongside the loop schedule.",
-    "narration": {
-      "noise": "Generation starts from pure random noise.",
-      "enter": "The noisy image goes into the DiT.",
-      "stack": "PixelUMM’s DiT is a stack of 36 transformer blocks.",
-      "adapter": "Every block carries a small adapter θ that JELLO trains alongside the loop schedule.",
-      "pass": "The blocks run one after another, from the bottom up.",
-      "loop": "Green blocks are looped: at this step the learned schedule runs each of them {repetitions}.",
-      "loopRest": "{blocks} loop too.",
-      "out": "Out comes the model’s estimate of the clean image.",
-      "update": "The sampler moves the noisy image a small step toward that estimate, so it is now slightly less noisy.",
-      "step2": "Step 2: the slightly less noisy image goes back in, and the pass repeats with a sharper estimate.",
-      "final": "After step {steps} the noise is gone: this is the final image.",
-      "compare": "Next to it, PixelUMM from the same noise and prompt without loops or adapters.",
-      "stillStep1": "Step 1: the noisy image (small) goes into the 36 blocks at the bottom, the green blocks run twice, and out comes the model’s estimate of the clean image (large)."
-    },
+    "narration": [
+      "Generation starts from pure random noise.",
+      "The noisy image enters PixelUMM’s stack of 36 transformer blocks. Each block has a small adapter trained by JELLO.",
+      "The blocks run from bottom to top. Green blocks run more than once according to the learned schedule.",
+      "The model estimates the clean image, and the sampler moves the noisy input a little closer to that estimate.",
+      "The slightly less noisy image goes back through the stack, producing a sharper estimate.",
+      "The schedule can loop different blocks at each step as the image gets clearer.",
+      "After {last} steps, compare the JELLO image with PixelUMM without loops or adapters, using the same prompt and noise."
+    ],
     "labels": {
       "noise": "random noise",
       "estimate": "estimate of the clean image",
@@ -130,42 +124,35 @@ window.JELLO_COPY_DATA = {
       "quality": "reward",
       "queue": "Evaluation queue"
     },
-    "stepTitles": [
-      "Start with a mix of schedules",
-      "Score the starting population",
-      "Draw fresh noise seeds",
-      "Pick two parents by tournament",
-      "Cross and mutate their schedules",
-      "Keep new children, with parent a’s adapter",
-      "Train each child’s adapter briefly",
-      "Score everyone, keep the best trade-offs",
-      "Return the Pareto front"
-    ],
-    "notes": {
-      "start": "{baseline} starts without loops. The other candidates start with loops at different blocks and steps. All adapters start at zero.",
-      "startingScores": "Score each starting schedule on image quality and count its block calls. The candidates on the first Pareto front are {front}.",
-      "newGeneration": "Draw fresh noise seeds. Use the same seeds to score parents and children.",
-      "tournament": "Draw three candidates for each parent. {parentA}. {parentB}.",
-      "tournamentWinner": "Parent {parent} is {candidate} ({reason})",
-      "winsOnRank": "best rank: front {rank}",
-      "winsTie": "wins the tie on spacing",
-      "noCrossover": "Copy parent a ({parentA}) into child 1 and parent b ({parentB}) into child 2.",
-      "crossover": "Cross parents a and b.{resampling} Flatten both schedules, then cut and recombine them to make child 1 and child 2.",
-      "resampling": "Resample parent {parent} from {from} to {to} steps.",
-      "mutation": "Child {child}: {edit}.",
-      "mutationSteps": "Resample child {child} from {from} to {to} steps.",
-      "children": "{newChildren}{duplicates}",
-      "keepBoth": "Keep both children. Both inherit parent a’s adapter.",
-      "keepOne": "Keep one child with parent a’s adapter.",
-      "keepNone": "This pair adds no new children.",
-      "bothDuplicates": "Both schedules are duplicates.",
-      "oneDuplicate": "Discard the duplicate schedule.",
-      "adaptation": "Train each child’s adapter using its own schedule. The purple bars show the updates.",
-      "scores": "Score parents and children on the same noise seeds. The line connects the best trade-offs between image quality and block calls.",
-      "selection": "Keep candidates from the best Pareto fronts first.{tieBreak}",
-      "tieBreak": "When a front doesn’t fit, keep its most widely spaced candidates.",
-      "survivors": "The survivors keep their schedules and adapters.",
-      "result": "The final Pareto front shows the best schedules for different compute budgets ({front})."
+    "phases": {
+      "start": {
+        "title": "Start with a mix of schedules",
+        "text": "One candidate starts without loops. The others loop different blocks and steps. All adapters start at zero."
+      },
+      "startingScores": {
+        "title": "Score the starting population",
+        "text": "Measure image quality and count block calls to find the first Pareto front."
+      },
+      "children": {
+        "title": "Generate new schedules",
+        "text": "Pick parents by tournament, cross or mutate their schedules, and discard duplicates. Each new child inherits parent a’s adapter."
+      },
+      "adaptation": {
+        "title": "Train the child adapters",
+        "text": "Train each child’s adapter on its own schedule. The purple bars show the updates."
+      },
+      "scores": {
+        "title": "Compare parents and children",
+        "text": "Score everyone on the same fresh noise seeds and compare image quality against block calls."
+      },
+      "selection": {
+        "title": "Keep the best trade-offs",
+        "text": "Keep candidates from the best Pareto fronts first. When a front doesn’t fit, keep its most widely spaced candidates."
+      },
+      "result": {
+        "title": "Return the Pareto front",
+        "text": "The final front shows the best schedules for different compute budgets."
+      }
     },
     "playground": {
       "button": "Try crossover and mutation",
@@ -227,8 +214,8 @@ window.JELLO_COPY_DATA = {
       "changeVsNoLoop": "Show change vs. no loop",
       "paperOrder": "Reset to Paper order"
     },
-    "galleryHeading": "Qualitative samples over uncurated prompts, with zoomed in details",
-    "galleryIntroduction": "Every method on the same 24 uncurated prompts with the same seed in every column. Hover or tap an image to compare the same zoomed-in region across columns.",
+    "galleryHeading": "Qualitative samples over uncurated prompts",
+    "galleryIntroduction": "Every method on the same 24 uncurated prompts with the same seed in every column. Select any image to open a synchronized zoom comparison.",
     "dimensionsHeading": "What do learned loops contribute?",
     "dimensionsIntroduction": "JELLO learns loops and trains adapters at the same time. These comparisons separate the two, and test whether learned loops still help on top of reward fine-tuning and test-time scaling.",
     "comparisons": {
