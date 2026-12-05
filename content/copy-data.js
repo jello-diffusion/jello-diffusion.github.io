@@ -9,7 +9,7 @@ window.JELLO_COPY_DATA = {
     "links": {
       "paper": "#",
       "arxiv": "#",
-      "code": "#"
+      "code": "https://github.com/leo-lj-zhu/jello-code"
     },
     "overviewHeading": "Overview",
     "overview": "<p>Many of the biggest advances in generative modeling have come from spending more computation at inference time. Diffusion transformers (DiTs) do this by denoising iteratively, passing the image through a stack of transformer blocks at every step, yet within each step they run every block only once. Looping blocks adds depth without adding parameters, but DiTs have so far been looped only with hand-crafted schedules or by training from scratch.</p><p>We introduce <span class=\"c-jello\"><strong>JELLO (Jointly Evolving Loops via Lamarckian Optimization)</strong></span>, which learns loop schedules for a pretrained DiT with evolutionary search while training lightweight adapters, and passes each candidate's adapted weights on to its offspring. We use it to align DiTs with human preference proxies. On Scale-RAE DiT-9.8B, JELLO beats Loop Guidance on DPG-Bench (83.85 vs. 82.55) with 75% less compute, and on four of five backbones it outscores every test-time scaling (TTS) sampler on DPG-Bench with 4–5<span class=\"m\">{\\times}</span> less compute. The learned schedules also combine with reward fine-tuning and test-time scaling, and transfer zero-shot from images to video.</p>",

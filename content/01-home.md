@@ -26,7 +26,7 @@ Preprint
 <!-- Where the buttons under the title point. "#" means the button goes nowhere yet. -->
 - paper: #
 - arxiv: #
-- code: #
+- code: https://github.com/leo-lj-zhu/jello-code
 
 ## overviewHeading
 Overview
