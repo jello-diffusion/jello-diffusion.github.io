@@ -7,7 +7,7 @@ window.JELLO_COPY_DATA = {
     "authors": "<a href=\"https://leo-lj-zhu.github.io/\">Leo Zhu</a>, <a href=\"https://abhinavsh.info/\">Abhinav Shrivastava</a>, <a href=\"https://www.aniaggarwal.com/\">Anirud Aggarwal</a>",
     "venue": "Preprint",
     "links": {
-      "paper": "#",
+      "paper": "paper.pdf",
       "arxiv": "#",
       "code": "https://github.com/leo-lj-zhu/jello-code"
     },
