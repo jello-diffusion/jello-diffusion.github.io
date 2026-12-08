@@ -8,7 +8,7 @@ window.JELLO_COPY_DATA = {
     "venue": "Preprint",
     "links": {
       "paper": "paper.pdf",
-      "arxiv": "#",
+      "arxiv": "https://arxiv.org/pdf/2612.09015",
       "code": "https://github.com/leo-lj-zhu/jello-code"
     },
     "overviewHeading": "Overview",
@@ -275,7 +275,7 @@ window.JELLO_COPY_DATA = {
     }
   },
   "bibtex": {
-    "entry": "@article{zhu2026jello,\n  title   = {JELLO: Learning to Loop Diffusion Transformers for Reward Alignment},\n  author  = {Zhu, Leo and Shrivastava, Abhinav and Aggarwal, Anirud},\n  journal = {arXiv preprint arXiv:XXXX.XXXXX},\n  year    = {2026}\n}",
-    "note": "Placeholder entry: the final BibTeX arrives with the arXiv version."
+    "entry": "@misc{zhu2026jellolearningloopdiffusion,\n  title={JELLO: Learning to Loop Diffusion Transformers for Reward Alignment},\n  author={Leo Zhu and Abhinav Shrivastava and Anirud Aggarwal},\n  year={2026},\n  eprint={2612.09015},\n  archivePrefix={arXiv},\n  primaryClass={cs.CV},\n  url={https://arxiv.org/abs/2612.09015},\n}",
+    "note": "<a href=\"https://arxiv.org/abs/2612.09015\">arXiv:2612.09015</a>"
   }
 };

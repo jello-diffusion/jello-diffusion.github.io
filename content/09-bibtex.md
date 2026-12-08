@@ -3,13 +3,16 @@
 ## entry
 <!-- Shown in the footer, copied by "Copy" and saved by "Download .bib". Edit freely; the block is used as is. -->
 ```
-@article{zhu2026jello,
-  title   = {JELLO: Learning to Loop Diffusion Transformers for Reward Alignment},
-  author  = {Zhu, Leo and Shrivastava, Abhinav and Aggarwal, Anirud},
-  journal = {arXiv preprint arXiv:XXXX.XXXXX},
-  year    = {2026}
+@misc{zhu2026jellolearningloopdiffusion,
+  title={JELLO: Learning to Loop Diffusion Transformers for Reward Alignment},
+  author={Leo Zhu and Abhinav Shrivastava and Anirud Aggarwal},
+  year={2026},
+  eprint={2612.09015},
+  archivePrefix={arXiv},
+  primaryClass={cs.CV},
+  url={https://arxiv.org/abs/2612.09015},
 }
 ```
 
 ## note
-Placeholder entry: the final BibTeX arrives with the arXiv version.
+[arXiv:2612.09015](https://arxiv.org/abs/2612.09015)
